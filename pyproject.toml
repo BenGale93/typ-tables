@@ -30,23 +30,23 @@ dev = [
   { include-group = "typing" },
 ]
 docs = [
-  "mkdocstrings>=1.0.7",
-  "mkdocstrings-python>=2.0.9",
-  "pillow>=12.2.0",
-  "zensical>=0.0.71",
+  "mkdocstrings>=1.0.8",
+  "mkdocstrings-python>=2.0.11",
+  "pillow>=13.0.0",
+  "zensical>=0.1.6",
 ]
-lint = ["ruff==0.17.0"]
+lint = ["ruff==0.17.7"]
 test = [
-  "pytest>=9.1.1",
-  "pytest-randomly>=5.0.0",
+  "pytest>=9.2.0",
+  "pytest-randomly>=5.1.0",
   "pytest-cov>=7.1.0",
-  "inline-snapshot>=0.36.1",
-  "polars>=2.0.0",
-  "typst>=0.15.0",
-  "pandas>=3.0.6",
-  "pyarrow>=26.0.0",
+  "inline-snapshot>=0.38.0",
+  "polars>=2.2.0",
+  "typst>=0.15.2",
+  "pandas>=3.1.2",
+  "pyarrow>=26.0.1",
 ]
-typing = ["pyrefly>=1.4.0"]
+typing = ["pyrefly>=1.5.3"]
 typing-test = [{ include-group = "test" }, { include-group = "typing" }]
 
 [build-system]
