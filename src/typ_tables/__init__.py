@@ -695,7 +695,7 @@ class TypTable:
         *,
         currency: str,
         use_subunits: bool = True,
-        decimals: int = 2,
+        decimals: int | None = None,
         drop_trailing_dec_mark: bool = True,
         use_seps: bool = True,
         accounting: bool = False,
@@ -720,8 +720,9 @@ class TypTable:
             currency: The currency to use for the numeric value.
                 This input can be supplied as a 3-letter currency code.
             use_subunits: An option for whether the subunits portion of
-                a currency value should be displayed.
-            decimals: Number of decimal places.
+                a currency value should be displayed. If False, always use zero decimals.
+            decimals: Number of decimal places. Defaults to the currency exponent
+                (e.g. 0 for JPY and 3 for BHD), or 0 if no exponent is defined.
             drop_trailing_dec_mark: Whether to remove dangling decimal marks.
             use_seps: Whether to include thousands separators.
             accounting: Whether to use accounting style, which wraps negative

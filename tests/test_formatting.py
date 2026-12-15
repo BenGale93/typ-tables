@@ -697,6 +697,23 @@ def test_currency(table_check, args, result):
     assert len(warnings) == 0
 
 
+def test_currency_exponents(table_check):
+    df = pl.DataFrame({"amount": [1234.567] * 6})
+    table = (
+        TypTable(df)  # pyrefly: ignore [bad-argument-type]
+        .fmt_currency(rows=[0], currency="JPY")
+        .fmt_currency(rows=[1], currency="BHD")
+        .fmt_currency(rows=[2], currency="USD")
+        .fmt_currency(rows=[3], currency="XAU")
+        .fmt_currency(rows=[4], currency="JPY", decimals=2)
+        .fmt_currency(rows=[5], currency="BHD", decimals=1, use_subunits=False)
+    )
+    result = table.to_typst()
+    assert "[BD1,234.567]" in result
+    assert result == external("uuid:ad15fca1-f87d-4d46-a5b3-9ec1797f57c7.typ")
+    assert len(table_check(result)) == 0
+
+
 def test_currency_bad_code():
     df = pl.DataFrame({"test": [10]})
 

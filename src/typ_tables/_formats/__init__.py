@@ -419,7 +419,7 @@ class Currency(CellFormatter):
 
     currency: str
     use_subunits: bool
-    decimals: int
+    decimals: int | None
     drop_trailing_dec_mark: bool
     use_seps: bool
     accounting: bool
@@ -452,8 +452,12 @@ class Currency(CellFormatter):
             if currency_symbol == "$":
                 currency_symbol = r"\$"
 
+            decimals = self.decimals if self.use_subunits else 0
+            if decimals is None:
+                decimals = _locale.get_currency_exponent(self.currency)
+
             sub_config = NumericSubConfig(
-                decimals=self.decimals if self.use_subunits else 0,
+                decimals=decimals,
                 n_sigfig=None,
                 drop_trailing_zeros=False,
                 drop_trailing_dec_mark=self.drop_trailing_dec_mark,
