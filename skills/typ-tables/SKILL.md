@@ -83,7 +83,8 @@ table = (
 Prefer the specialized `fmt_*` method for the data type:
 
 - `fmt_number()`, `fmt_integer()`, `fmt_percentage()`
-- `fmt_currency(currency="USD")`
+- `fmt_currency(currency="USD")` defaults to the currency exponent (zero if undefined).
+  Override with `decimals`, or use `use_subunits=False` for whole units.
 - `fmt_scientific()`, `fmt_engineering()`, `fmt_bytes()`
 - `fmt_date()`, `fmt_time()`, `fmt_datetime()`
 - `fmt_tf()` for booleans
