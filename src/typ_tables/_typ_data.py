@@ -8,7 +8,7 @@ from functools import cached_property
 import narwhals as nw
 from narwhals.typing import IntoDataFrame, IntoDataFrameT
 
-from typ_tables import _locators, ttypes
+from typ_tables import _locale, _locators, ttypes
 from typ_tables._boxhead import Boxhead, ColInfo
 from typ_tables._constants import ROW_INDEX, SUMMARY_STUB
 from typ_tables._escape import Typst, escape_value
@@ -38,6 +38,7 @@ class TabOptions:
     """Table options collection."""
 
     column_labels_hidden: bool = False
+    locale: str | None = None
 
 
 @dataclass(frozen=True)
@@ -178,11 +179,16 @@ class TypData:
         Returns:
             The formatted DataFrame.
         """
+        resolved_locale = (
+            _locale.resolve_locale(self.tab_options.locale)
+            if self.tab_options.locale is not None
+            else None
+        )
         new_df = df
         for f in self.formats:
-            new_df = f.fmt(new_df)
+            new_df = f.fmt(new_df, resolved_locale)
         for f in self.substitute:
-            new_df = f.fmt(new_df)
+            new_df = f.fmt(new_df, resolved_locale)
         return new_df
 
     def alignment(self) -> str:

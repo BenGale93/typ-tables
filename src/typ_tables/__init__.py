@@ -6,7 +6,7 @@ from dataclasses import replace
 import narwhals as nw
 from narwhals.typing import IntoDataFrame
 
-from typ_tables import locators, ttypes
+from typ_tables import _locale, locators, ttypes
 from typ_tables._constants import ROW_INDEX, SUMMARY_STUB
 from typ_tables._escape import Typst
 from typ_tables._formats import (
@@ -69,6 +69,12 @@ def _create_table_string(original_data: ttypes.Data[IntoDataFrame], typ: TypData
 P = t.ParamSpec("P")
 
 
+def _normalize_locale(locale: str | None) -> str | None:
+    if locale is None:
+        return None
+    return _locale.normalize_locale(locale)
+
+
 class TypTable:
     """Build a Typst table from a DataFrame-like object.
 
@@ -79,7 +85,11 @@ class TypTable:
     """
 
     def __init__(
-        self, df: IntoDataFrame, rowname_col: str | None = None, groupname_col: str | None = None
+        self,
+        df: IntoDataFrame,
+        rowname_col: str | None = None,
+        groupname_col: str | None = None,
+        locale: str | None = None,
     ) -> None:
         """Initialize a `TypTable` from a DataFrame-like object.
 
@@ -87,10 +97,13 @@ class TypTable:
             df: Input DataFrame supported by Narwhals.
             rowname_col: Optional column used as row labels (stub column).
             groupname_col: Optional column used to group rows.
+            locale: Optional locale identifier used as the table-level formatting
+                locale, such as `"en-US"` or `"de-DE"`.
 
         Raises:
             ValueError: If `df` has zero columns.
             ValueError: If `groupname_col` is set without `rowname_col`.
+            ValueError: If `locale` is not a recognised locale.
         """
         if not len(df.columns):
             msg = "Data must have at least one column."
@@ -98,8 +111,10 @@ class TypTable:
         if rowname_col is None and groupname_col is not None:
             msg = "If groupname_col is provided, so must rowname_col."
             raise ValueError(msg)
+        normalized_locale = _normalize_locale(locale)
         self._df = nw.from_native(df, eager_only=True).with_row_index(ROW_INDEX)
         self._typ_data = TypData.from_data(self._df, rowname_col, groupname_col)
+        self._typ_data.tab_options = replace(self._typ_data.tab_options, locale=normalized_locale)
 
     def to_typst(self) -> str:
         """Render the configured table as Typst markup.
@@ -1402,18 +1417,27 @@ class TypTable:
         self._typ_data.figure = replace(self._typ_data.figure, _id=id)
         return self
 
-    def tab_options(self, *, column_labels_hidden: bool = False) -> t.Self:
+    def tab_options(
+        self, *, column_labels_hidden: bool = False, locale: str | None = None
+    ) -> t.Self:
         """Modify the table output options.
 
         Args:
             column_labels_hidden: An option to hide the column labels.
+            locale: Optional locale identifier for table-level formatting. Passing
+                `None` preserves the current locale.
 
         Returns:
             The current table instance for chaining.
         """
-        options = locals()
-        del options["self"]
-        self._typ_data.tab_options = replace(self._typ_data.tab_options, **options)
+        effective_locale = (
+            self._typ_data.tab_options.locale if locale is None else _normalize_locale(locale)
+        )
+        self._typ_data.tab_options = replace(
+            self._typ_data.tab_options,
+            column_labels_hidden=column_labels_hidden,
+            locale=effective_locale,
+        )
         return self
 
 

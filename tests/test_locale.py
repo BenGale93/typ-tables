@@ -1,6 +1,8 @@
+import polars as pl
 import pytest
 
-from typ_tables import _locale
+from typ_tables import TypTable, _locale
+from typ_tables._formats import Formatter
 
 
 class TestLocaleData:
@@ -115,3 +117,79 @@ class TestLocaleResolution:
 
     def test_parse_group_sizes_without_grouping(self):
         assert _locale._parse_group_sizes("0.00") == ()
+
+
+class RecordingFormatter:
+    def __init__(self):
+        self.received = []
+
+    def fmt(self, data, cols, rows, locale=None):
+        _ = cols, rows
+        self.received.append(locale)
+        return data
+
+
+class TestTableLocale:
+    def test_constructor_defaults_to_none(self):
+        # pyrefly: ignore [bad-argument-type]
+        table = TypTable(pl.DataFrame({"n": [1]}))
+
+        assert table._typ_data.tab_options.locale is None
+
+    def test_constructor_normalizes_locale(self):
+        # pyrefly: ignore [bad-argument-type]
+        table = TypTable(pl.DataFrame({"n": [1]}), locale="de-DE")
+
+        assert table._typ_data.tab_options.locale == "de"
+
+    def test_tab_options_sets_locale(self):
+        # pyrefly: ignore [bad-argument-type]
+        table = TypTable(pl.DataFrame({"n": [1]})).tab_options(locale="EN_gb")
+
+        assert table._typ_data.tab_options.locale == "en-GB"
+
+    def test_tab_options_preserves_locale_when_omitted(self):
+        # pyrefly: ignore [bad-argument-type]
+        table = TypTable(pl.DataFrame({"n": [1]}), locale="fr-FR").tab_options(
+            column_labels_hidden=True
+        )
+
+        assert table._typ_data.tab_options.locale == "fr"
+
+    def test_tab_options_overrides_locale(self):
+        # pyrefly: ignore [bad-argument-type]
+        table = TypTable(pl.DataFrame({"n": [1]}), locale="fr-FR").tab_options(locale="de-DE")
+
+        assert table._typ_data.tab_options.locale == "de"
+
+    def test_constructor_rejects_invalid_locale(self):
+        with pytest.raises(ValueError, match="'xx-YY' is not a recognised locale"):
+            # pyrefly: ignore [bad-argument-type]
+            TypTable(pl.DataFrame({"n": [1]}), locale="xx-YY")
+
+    def test_tab_options_rejects_invalid_locale(self):
+        # pyrefly: ignore [bad-argument-type]
+        table = TypTable(pl.DataFrame({"n": [1]}))
+
+        with pytest.raises(ValueError, match="'xx-YY' is not a recognised locale"):
+            table.tab_options(locale="xx-YY")
+
+    def test_table_locale_passed_to_formatters(self):
+        # pyrefly: ignore [bad-argument-type]
+        table = TypTable(pl.DataFrame({"n": [1]})).tab_options(locale="de-DE")
+        recording = RecordingFormatter()
+        table._typ_data.formats.append(Formatter(recording, ["n"], []))
+
+        table.to_typst()
+
+        assert recording.received == [_locale.resolve_locale("de-DE")]
+
+    def test_no_table_locale_passes_none_to_formatters(self):
+        # pyrefly: ignore [bad-argument-type]
+        table = TypTable(pl.DataFrame({"n": [1]}))
+        recording = RecordingFormatter()
+        table._typ_data.formats.append(Formatter(recording, ["n"], []))
+
+        table.to_typst()
+
+        assert recording.received == [None]

@@ -23,7 +23,11 @@ class FormatFn(t.Protocol):
     """Protocol defining a formatting function."""
 
     def fmt(
-        self, data: ttypes.Data[IntoDataFrameT], cols: list[str], rows: list[int]
+        self,
+        data: ttypes.Data[IntoDataFrameT],
+        cols: list[str],
+        rows: list[int],
+        locale: _locale.Locale | None = None,
     ) -> ttypes.Data[IntoDataFrameT]:
         """Formats the data in the given columns and rows."""
 
@@ -36,9 +40,11 @@ class Formatter:
     cols: list[str]
     rows: list[int]
 
-    def fmt(self, data: ttypes.Data[IntoDataFrameT]) -> ttypes.Data[IntoDataFrameT]:
+    def fmt(
+        self, data: ttypes.Data[IntoDataFrameT], locale: _locale.Locale | None = None
+    ) -> ttypes.Data[IntoDataFrameT]:
         """Formats the given data."""
-        return self.func.fmt(data, self.cols, self.rows)
+        return self.func.fmt(data, self.cols, self.rows, locale)
 
 
 def fmt(
@@ -68,9 +74,14 @@ class SubMissing:
     missing_text: str = ""
 
     def fmt(
-        self, data: ttypes.Data[IntoDataFrameT], cols: list[str], rows: list[int]
+        self,
+        data: ttypes.Data[IntoDataFrameT],
+        cols: list[str],
+        rows: list[int],
+        locale: _locale.Locale | None = None,
     ) -> ttypes.Data[IntoDataFrameT]:
         """Formatting missing values in the given columns and rows."""
+        _ = locale
         whens = []
         for col in cols:
             if data.select(nw.col(col)).schema[col].is_numeric():
@@ -90,9 +101,14 @@ class FString:
     f_string: str
 
     def fmt(
-        self, data: ttypes.Data[IntoDataFrameT], cols: list[str], rows: list[int]
+        self,
+        data: ttypes.Data[IntoDataFrameT],
+        cols: list[str],
+        rows: list[int],
+        locale: _locale.Locale | None = None,
     ) -> ttypes.Data[IntoDataFrameT]:
         """Formats values in the given columns and rows."""
+        _ = locale
         whens = [_create_when(col, rows, nw.format(self.f_string, nw.col(col))) for col in cols]
         return data.with_columns(whens)
 
@@ -176,10 +192,20 @@ def _create_affix_pattern(  # noqa: PLR0913
 
 class CellFormatter(ABC):
     def fmt(
-        self, data: ttypes.Data[IntoDataFrameT], cols: list[str], rows: list[int]
+        self,
+        data: ttypes.Data[IntoDataFrameT],
+        cols: list[str],
+        rows: list[int],
+        locale: _locale.Locale | None = None,
     ) -> ttypes.Data[IntoDataFrameT]:
-        """Formatting numeric values in the given columns and rows."""
-        return _format_by_cell(data, cols, rows, self.fmt_value)
+        """Formatting values in the given columns and rows."""
+        resolved = self.with_locale(locale)
+        return _format_by_cell(data, cols, rows, resolved.fmt_value)
+
+    def with_locale(self, locale: _locale.Locale | None) -> t.Self:
+        """Resolve locale-derived defaults once before formatting cells."""
+        _ = locale
+        return self
 
     @abstractmethod
     def fmt_value(self, value: object) -> str | None:
