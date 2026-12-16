@@ -169,6 +169,58 @@ def _to_locale(row: LocalesDataDict) -> Locale:
     )
 
 
+def resolve_sep_mark(explicit: str | None, locale: Locale | None) -> str:
+    """Resolve a grouping separator mark from explicit argument or locale."""
+    if explicit is not None:
+        return explicit
+    if locale is not None:
+        return locale.group_mark
+    return ","
+
+
+def resolve_dec_mark(explicit: str | None, locale: Locale | None) -> str:
+    """Resolve a decimal mark from explicit argument or locale."""
+    if explicit is not None:
+        return explicit
+    if locale is not None:
+        return locale.decimal_mark
+    return "."
+
+
+def resolve_min_sep_threshold(explicit: int | None, locale: Locale | None) -> int:
+    """Resolve the grouping threshold from explicit argument, locale, or default."""
+    if explicit is not None:
+        return explicit
+    if locale is not None:
+        return locale.minimum_grouping_digits
+    return 1
+
+
+def resolve_group_sizes(locale: Locale | None) -> tuple[int, ...]:
+    """Resolve grouping sizes from locale or use international grouping."""
+    return locale.group_sizes if locale is not None else (3,)
+
+
+def resolve_placement(
+    explicit: Placement | None, locale_value: Placement | None, *, default: Placement
+) -> Placement:
+    """Resolve a left/right placement from explicit argument or locale."""
+    if explicit is not None:
+        return explicit
+    if locale_value is not None:
+        return locale_value
+    return default
+
+
+def resolve_bool(*, explicit: bool | None, locale_value: bool | None, default: bool) -> bool:
+    """Resolve a boolean formatting option from explicit argument or locale."""
+    if explicit is not None:
+        return explicit
+    if locale_value is not None:
+        return locale_value
+    return default
+
+
 @cache
 def normalize_locale(locale: str) -> str:
     """Normalise a locale identifier to its canonical packaged locale id.

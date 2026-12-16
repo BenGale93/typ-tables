@@ -25,6 +25,7 @@ class NumericSubConfig:
     sep_mark: str
     dec_mark: str
     force_sign: bool
+    group_sizes: tuple[int, ...] = (3,)
 
 
 def format_number_compactly(value: float, config: NumericSubConfig) -> str:
@@ -76,6 +77,7 @@ def value_to_decimal_notation(value: float, config: NumericSubConfig) -> str:
             min_sep_threshold=config.min_sep_threshold,
             sep_mark=config.sep_mark,
             dec_mark=config.dec_mark,
+            group_sizes=config.group_sizes,
         )
 
     else:
@@ -90,6 +92,7 @@ def value_to_decimal_notation(value: float, config: NumericSubConfig) -> str:
             min_sep_threshold=config.min_sep_threshold,
             sep_mark=config.sep_mark,
             dec_mark=config.dec_mark,
+            group_sizes=config.group_sizes,
         )
 
     if config.drop_trailing_dec_mark:
@@ -112,6 +115,7 @@ def format_number_n_sigfig(  # noqa: PLR0913
     min_sep_threshold: int = 1,
     sep_mark: str = ",",
     dec_mark: str = ".",
+    group_sizes: tuple[int, ...] = (3,),
 ) -> str:
     sig_digits, power, is_negative = get_number_profile(value, n_sigfig)
 
@@ -132,7 +136,10 @@ def format_number_n_sigfig(  # noqa: PLR0913
     # Insert grouping separators within the integer part
     if use_seps:
         formatted_integer = insert_group_seps(
-            integer_part, sep_mark, min_sep_threshold=min_sep_threshold
+            integer_part,
+            sep_mark,
+            min_sep_threshold=min_sep_threshold,
+            group_sizes=group_sizes,
         )
     else:
         formatted_integer = integer_part
@@ -154,6 +161,7 @@ def format_number_fixed_decimals(  # noqa: PLR0913
     min_sep_threshold: int = 1,
     sep_mark: str = ",",
     dec_mark: str = ".",
+    group_sizes: tuple[int, ...] = (3,),
 ) -> str:
     is_negative = value < 0
 
@@ -174,7 +182,10 @@ def format_number_fixed_decimals(  # noqa: PLR0913
     # Insert grouping separators within the integer part
     if use_seps:
         formatted_integer = insert_group_seps(
-            integer_part, sep_mark, min_sep_threshold=min_sep_threshold
+            integer_part,
+            sep_mark,
+            min_sep_threshold=min_sep_threshold,
+            group_sizes=group_sizes,
         )
     else:
         formatted_integer = integer_part
@@ -211,7 +222,7 @@ def insert_group_seps(
     repeating its final size (for example `(3,)` for international grouping or
     `(3, 2)` for Indian grouping).
     """
-    if len(integer_part) < min_sep_threshold + 3:
+    if not group_sizes or len(integer_part) < min_sep_threshold + 3:
         return integer_part
 
     groups: list[str] = []

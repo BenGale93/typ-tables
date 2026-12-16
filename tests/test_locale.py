@@ -118,6 +118,34 @@ class TestLocaleResolution:
     def test_parse_group_sizes_without_grouping(self):
         assert _locale._parse_group_sizes("0.00") == ()
 
+    def test_resolution_helpers(self):
+        de = _locale.resolve_locale("de-DE")
+        indian = _locale.resolve_locale("en-IN")
+        es = _locale.resolve_locale("es-ES")
+
+        assert _locale.resolve_sep_mark(None, de) == "."
+        assert _locale.resolve_sep_mark("_", de) == "_"
+        assert _locale.resolve_sep_mark(None, None) == ","
+
+        assert _locale.resolve_dec_mark(None, de) == ","
+        assert _locale.resolve_dec_mark(".", de) == "."
+        assert _locale.resolve_dec_mark(None, None) == "."
+
+        assert _locale.resolve_min_sep_threshold(None, es) == 2
+        assert _locale.resolve_min_sep_threshold(1, es) == 1
+        assert _locale.resolve_min_sep_threshold(None, None) == 1
+
+        assert _locale.resolve_group_sizes(indian) == (3, 2)
+        assert _locale.resolve_group_sizes(None) == (3,)
+
+        assert _locale.resolve_placement(None, "right", default="left") == "right"
+        assert _locale.resolve_placement("left", "right", default="left") == "left"
+        assert _locale.resolve_placement(None, None, default="left") == "left"
+
+        assert _locale.resolve_bool(explicit=None, locale_value=True, default=False) is True
+        assert _locale.resolve_bool(explicit=False, locale_value=True, default=False) is False
+        assert _locale.resolve_bool(explicit=None, locale_value=None, default=True) is True
+
 
 class RecordingFormatter:
     def __init__(self):

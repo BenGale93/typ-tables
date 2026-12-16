@@ -6,7 +6,7 @@ Numeric formatting code is taken from Great-Tables and adapted slightly.
 import math
 import typing as t
 from abc import ABC, abstractmethod
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from datetime import date, datetime, time
 
 import narwhals as nw
@@ -147,6 +147,67 @@ def _coerce_value_to_numeric(value: object) -> float | int | str | None:
     return value
 
 
+def _effective_locale(
+    per_call_locale: str | None, table_locale: _locale.Locale | None
+) -> _locale.Locale | None:
+    if per_call_locale is not None:
+        return _locale.resolve_locale(per_call_locale)
+    return table_locale
+
+
+@dataclass(frozen=True)
+class NumericOptions:
+    sep_mark: str
+    dec_mark: str
+    min_sep_threshold: int
+    group_sizes: tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class IntegerOptions:
+    sep_mark: str
+    min_sep_threshold: int
+    group_sizes: tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class PercentageOptions:
+    sep_mark: str
+    dec_mark: str
+    min_sep_threshold: int
+    group_sizes: tuple[int, ...]
+    placement: ttypes.Placement
+    incl_space: bool
+    percent_sign: str
+
+
+@dataclass(frozen=True)
+class ScientificOptions:
+    sep_mark: str
+    dec_mark: str
+    superscript_exponent: str
+
+
+@dataclass(frozen=True)
+class CurrencyOptions:
+    sep_mark: str
+    dec_mark: str
+    min_sep_threshold: int
+    group_sizes: tuple[int, ...]
+    placement: ttypes.Placement
+    incl_space: bool
+    accounting: bool
+
+
+@dataclass(frozen=True)
+class BytesOptions:
+    sep_mark: str
+    dec_mark: str
+    min_sep_threshold: int
+    group_sizes: tuple[int, ...]
+    incl_space: bool
+
+
 def _apply_pattern(value: str, pattern: str) -> str:
     value = formatted(value)
     if pattern != "{x}":
@@ -190,7 +251,43 @@ def _create_affix_pattern(  # noqa: PLR0913
     return value_formatted
 
 
-class CellFormatter(ABC):
+def _format_numeric_cell(  # noqa: PLR0913
+    value: object,
+    config: NumericSubConfig,
+    *,
+    scale_by: float,
+    compact: bool,
+    accounting: bool,
+    pattern: str,
+) -> str | None:
+    """Format one numeric cell using a resolved numeric config."""
+    value = _coerce_value_to_numeric(value)
+    if not isinstance(value, (float, int)):
+        return value
+
+    nan_or_inf = _numeric.is_nan_or_inf(value)
+
+    value = value * scale_by
+
+    is_negative = value < 0
+
+    if nan_or_inf:
+        value_formatted = str(value)
+    elif compact:
+        value_formatted = _numeric.format_number_compactly(value=value, config=config)
+    else:
+        value_formatted = _numeric.value_to_decimal_notation(value=value, config=config)
+
+    if accounting:
+        value_formatted = _apply_accounting(value_formatted, is_negative)
+
+    return _apply_pattern(value_formatted, pattern)
+
+
+OptionsT = t.TypeVar("OptionsT")
+
+
+class CellFormatter(ABC, t.Generic[OptionsT]):
     def fmt(
         self,
         data: ttypes.Data[IntoDataFrameT],
@@ -199,21 +296,20 @@ class CellFormatter(ABC):
         locale: _locale.Locale | None = None,
     ) -> ttypes.Data[IntoDataFrameT]:
         """Formatting values in the given columns and rows."""
-        resolved = self.with_locale(locale)
-        return _format_by_cell(data, cols, rows, resolved.fmt_value)
-
-    def with_locale(self, locale: _locale.Locale | None) -> t.Self:
-        """Resolve locale-derived defaults once before formatting cells."""
-        _ = locale
-        return self
+        options = self.resolve_options(locale)
+        return _format_by_cell(data, cols, rows, lambda value: self.fmt_value(value, options))
 
     @abstractmethod
-    def fmt_value(self, value: object) -> str | None:
+    def resolve_options(self, locale: _locale.Locale | None) -> OptionsT:
+        pass
+
+    @abstractmethod
+    def fmt_value(self, value: object, options: OptionsT) -> str | None:
         pass
 
 
 @dataclass
-class Numeric(CellFormatter):
+class Numeric(CellFormatter[NumericOptions]):
     """Format numeric columns."""
 
     decimals: int
@@ -221,80 +317,99 @@ class Numeric(CellFormatter):
     drop_trailing_zeros: bool
     drop_trailing_dec_mark: bool
     use_seps: bool
-    min_sep_threshold: int
+    min_sep_threshold: int | None
     accounting: bool
     scale_by: float
     compact: bool
-    sep_mark: str
-    dec_mark: str
+    sep_mark: str | None
+    dec_mark: str | None
     force_sign: bool
     pattern: str
+    locale: str | None = None
 
-    def fmt_value(self, value: object) -> str | None:
+    def resolve_options(self, locale: _locale.Locale | None) -> NumericOptions:
+        """Resolve locale-derived defaults before formatting."""
+        effective = _effective_locale(self.locale, locale)
+        return NumericOptions(
+            sep_mark=_locale.resolve_sep_mark(self.sep_mark, effective),
+            dec_mark=_locale.resolve_dec_mark(self.dec_mark, effective),
+            min_sep_threshold=_locale.resolve_min_sep_threshold(self.min_sep_threshold, effective),
+            group_sizes=_locale.resolve_group_sizes(effective),
+        )
+
+    def fmt_value(self, value: object, options: NumericOptions) -> str | None:
         """Formats an individual value."""
-        value = _coerce_value_to_numeric(value)
-        if not isinstance(value, (float, int)):
-            return value
-
-        nan_or_inf = _numeric.is_nan_or_inf(value)
-
-        value = value * self.scale_by
-
-        is_negative = value < 0
-
         sub_config = NumericSubConfig(
             decimals=self.decimals,
             n_sigfig=self.n_sigfig,
             drop_trailing_zeros=self.drop_trailing_zeros,
             drop_trailing_dec_mark=self.drop_trailing_dec_mark,
             use_seps=self.use_seps,
-            min_sep_threshold=self.min_sep_threshold,
-            sep_mark=self.sep_mark,
-            dec_mark=self.dec_mark,
+            min_sep_threshold=options.min_sep_threshold,
+            sep_mark=options.sep_mark,
+            dec_mark=options.dec_mark,
             force_sign=self.force_sign,
+            group_sizes=options.group_sizes,
         )
-
-        if nan_or_inf:
-            value_formatted = str(value)
-        elif self.compact:
-            value_formatted = _numeric.format_number_compactly(value=value, config=sub_config)
-        else:
-            value_formatted = _numeric.value_to_decimal_notation(value=value, config=sub_config)
-
-        if self.accounting:
-            value_formatted = _apply_accounting(value_formatted, is_negative)
-
-        return _apply_pattern(value_formatted, self.pattern)
+        return _format_numeric_cell(
+            value,
+            sub_config,
+            scale_by=self.scale_by,
+            compact=self.compact,
+            accounting=self.accounting,
+            pattern=self.pattern,
+        )
 
 
 @dataclass
-class Integer(CellFormatter):
+class Integer(CellFormatter[IntegerOptions]):
     """Format integer columns."""
 
     use_seps: bool
-    min_sep_threshold: int
+    min_sep_threshold: int | None
     accounting: bool
     scale_by: float
     compact: bool
-    sep_mark: str
+    sep_mark: str | None
     force_sign: bool
     pattern: str
+    locale: str | None = None
 
-    def fmt_value(self, value: object) -> str | None:
+    def resolve_options(self, locale: _locale.Locale | None) -> IntegerOptions:
+        """Resolve locale-derived defaults before formatting."""
+        effective = _effective_locale(self.locale, locale)
+        return IntegerOptions(
+            sep_mark=_locale.resolve_sep_mark(self.sep_mark, effective),
+            min_sep_threshold=_locale.resolve_min_sep_threshold(self.min_sep_threshold, effective),
+            group_sizes=_locale.resolve_group_sizes(effective),
+        )
+
+    def fmt_value(self, value: object, options: IntegerOptions) -> str | None:
         """Formats an individual value."""
-        numeric_config = Numeric(
-            **asdict(self),
+        sub_config = NumericSubConfig(
             decimals=0,
             n_sigfig=None,
             drop_trailing_zeros=False,
             drop_trailing_dec_mark=True,
+            use_seps=self.use_seps,
+            min_sep_threshold=options.min_sep_threshold,
+            sep_mark=options.sep_mark,
             dec_mark="not used",
+            force_sign=self.force_sign,
+            group_sizes=options.group_sizes,
         )
-        return numeric_config.fmt_value(value)
+        return _format_numeric_cell(
+            value,
+            sub_config,
+            scale_by=self.scale_by,
+            compact=self.compact,
+            accounting=self.accounting,
+            pattern=self.pattern,
+        )
 
 
 @dataclass
-class Percentage(CellFormatter):
+class Percentage(CellFormatter[PercentageOptions]):
     """Format percentage columns."""
 
     decimals: int
@@ -302,16 +417,38 @@ class Percentage(CellFormatter):
     drop_trailing_dec_mark: bool
     scale_values: bool
     use_seps: bool
-    min_sep_threshold: int
+    min_sep_threshold: int | None
     accounting: bool
     pattern: str
-    sep_mark: str
-    dec_mark: str
+    sep_mark: str | None
+    dec_mark: str | None
     force_sign: bool
-    placement: ttypes.Placement
-    incl_space: bool
+    placement: ttypes.Placement | None
+    incl_space: bool | None
+    locale: str | None = None
 
-    def fmt_value(self, value: object) -> str | None:
+    def resolve_options(self, locale: _locale.Locale | None) -> PercentageOptions:
+        """Resolve locale-derived defaults before formatting."""
+        effective = _effective_locale(self.locale, locale)
+        return PercentageOptions(
+            sep_mark=_locale.resolve_sep_mark(self.sep_mark, effective),
+            dec_mark=_locale.resolve_dec_mark(self.dec_mark, effective),
+            min_sep_threshold=_locale.resolve_min_sep_threshold(self.min_sep_threshold, effective),
+            group_sizes=_locale.resolve_group_sizes(effective),
+            placement=_locale.resolve_placement(
+                self.placement,
+                effective.percent_placement if effective is not None else None,
+                default="right",
+            ),
+            incl_space=_locale.resolve_bool(
+                explicit=self.incl_space,
+                locale_value=effective.percent_space if effective is not None else None,
+                default=False,
+            ),
+            percent_sign=effective.percent_sign if effective is not None else "%",
+        )
+
+    def fmt_value(self, value: object, options: PercentageOptions) -> str | None:
         """Formats an individual value."""
         scale_by = 100 if self.scale_values else 1
         value = _coerce_value_to_numeric(value)
@@ -324,10 +461,11 @@ class Percentage(CellFormatter):
             drop_trailing_zeros=self.drop_trailing_zeros,
             drop_trailing_dec_mark=self.drop_trailing_dec_mark,
             use_seps=self.use_seps,
-            min_sep_threshold=self.min_sep_threshold,
-            sep_mark=self.sep_mark,
-            dec_mark=self.dec_mark,
+            min_sep_threshold=options.min_sep_threshold,
+            sep_mark=options.sep_mark,
+            dec_mark=options.dec_mark,
             force_sign=self.force_sign,
+            group_sizes=options.group_sizes,
         )
 
         is_negative = value < 0
@@ -339,12 +477,11 @@ class Percentage(CellFormatter):
 
             is_positive = value > 0
 
-            percent_mark = "%"
             value_formatted = _create_affix_pattern(
                 value_formatted,
-                percent_mark,
-                placement=self.placement,
-                incl_space=self.incl_space,
+                options.percent_sign,
+                placement=options.placement,
+                incl_space=options.incl_space,
                 is_negative=is_negative,
                 is_positive=is_positive,
                 force_sign=self.force_sign,
@@ -357,7 +494,7 @@ class Percentage(CellFormatter):
 
 
 @dataclass
-class Scientific(CellFormatter):
+class Scientific(CellFormatter[ScientificOptions]):
     """Format scientific columns."""
 
     decimals: int
@@ -366,12 +503,24 @@ class Scientific(CellFormatter):
     drop_trailing_dec_mark: bool
     scale_by: float
     pattern: str
-    sep_mark: str
-    dec_mark: str
+    sep_mark: str | None
+    dec_mark: str | None
     force_sign_m: bool
     force_sign_n: bool
+    locale: str | None = None
 
-    def fmt_value(self, value: object) -> str | None:
+    def resolve_options(self, locale: _locale.Locale | None) -> ScientificOptions:
+        """Resolve locale-derived defaults before formatting."""
+        effective = _effective_locale(self.locale, locale)
+        return ScientificOptions(
+            sep_mark=_locale.resolve_sep_mark(self.sep_mark, effective),
+            dec_mark=_locale.resolve_dec_mark(self.dec_mark, effective),
+            superscript_exponent=(
+                effective.superscript_exponent if effective is not None else "#sym.times"
+            ),
+        )
+
+    def fmt_value(self, value: object, options: ScientificOptions) -> str | None:
         """Formats an individual value."""
         value = _coerce_value_to_numeric(value)
         if not isinstance(value, (float, int)):
@@ -383,7 +532,7 @@ class Scientific(CellFormatter):
             value = value * self.scale_by
             is_positive = value > 0
 
-            value_notn = self._to_notation(value)
+            value_notn = self._to_notation(value, options.dec_mark)
 
             sci_parts = value_notn.split("E")
 
@@ -402,16 +551,20 @@ class Scientific(CellFormatter):
             if self.force_sign_n and not _numeric.str_detect(n_part, "-"):
                 n_part = "+" + n_part
 
-            value_formatted = m_part if small_pos else f"{m_part} #sym.times 10#super[{n_part}]"
+            value_formatted = (
+                m_part
+                if small_pos
+                else f"{m_part} {options.superscript_exponent} 10#super[{n_part}]"
+            )
 
         return _apply_pattern(value_formatted, self.pattern)
 
-    def _to_notation(self, value: float) -> str:
+    def _to_notation(self, value: float, dec_mark: str) -> str:
         return _numeric.value_to_scientific_notation(
             value=value,
             decimals=self.decimals,
             n_sigfig=self.n_sigfig,
-            dec_mark=self.dec_mark,
+            dec_mark=dec_mark,
         )
 
 
@@ -430,22 +583,23 @@ class Engineering(Scientific):
     drop_trailing_dec_mark: bool
     scale_by: float
     pattern: str
-    sep_mark: str
-    dec_mark: str
+    sep_mark: str | None
+    dec_mark: str | None
     force_sign_m: bool
     force_sign_n: bool
+    locale: str | None = None
 
-    def _to_notation(self, value: float) -> str:
+    def _to_notation(self, value: float, dec_mark: str) -> str:
         return _numeric.value_to_engineering_notation(
             value=value,
             decimals=self.decimals,
             n_sigfig=self.n_sigfig,
-            dec_mark=self.dec_mark,
+            dec_mark=dec_mark,
         )
 
 
 @dataclass
-class Currency(CellFormatter):
+class Currency(CellFormatter[CurrencyOptions]):
     """Format currency columns."""
 
     currency: str
@@ -453,18 +607,44 @@ class Currency(CellFormatter):
     decimals: int | None
     drop_trailing_dec_mark: bool
     use_seps: bool
-    min_sep_threshold: int
-    accounting: bool
+    min_sep_threshold: int | None
+    accounting: bool | None
     scale_by: float
     compact: bool
     pattern: str
-    sep_mark: str
-    dec_mark: str
+    sep_mark: str | None
+    dec_mark: str | None
     force_sign: bool
-    placement: ttypes.Placement
-    incl_space: bool
+    placement: ttypes.Placement | None
+    incl_space: bool | None
+    locale: str | None = None
 
-    def fmt_value(self, value: object) -> str | None:
+    def resolve_options(self, locale: _locale.Locale | None) -> CurrencyOptions:
+        """Resolve locale-derived defaults before formatting."""
+        effective = _effective_locale(self.locale, locale)
+        return CurrencyOptions(
+            sep_mark=_locale.resolve_sep_mark(self.sep_mark, effective),
+            dec_mark=_locale.resolve_dec_mark(self.dec_mark, effective),
+            min_sep_threshold=_locale.resolve_min_sep_threshold(self.min_sep_threshold, effective),
+            group_sizes=_locale.resolve_group_sizes(effective),
+            placement=_locale.resolve_placement(
+                self.placement,
+                effective.currency_placement if effective is not None else None,
+                default="left",
+            ),
+            incl_space=_locale.resolve_bool(
+                explicit=self.incl_space,
+                locale_value=effective.currency_space if effective is not None else None,
+                default=False,
+            ),
+            accounting=_locale.resolve_bool(
+                explicit=self.accounting,
+                locale_value=effective.accounting if effective is not None else None,
+                default=False,
+            ),
+        )
+
+    def fmt_value(self, value: object, options: CurrencyOptions) -> str | None:
         """Formats an individual value."""
         value = _coerce_value_to_numeric(value)
         if not isinstance(value, (float, int)):
@@ -494,10 +674,11 @@ class Currency(CellFormatter):
                 drop_trailing_zeros=False,
                 drop_trailing_dec_mark=self.drop_trailing_dec_mark,
                 use_seps=self.use_seps,
-                min_sep_threshold=self.min_sep_threshold,
-                sep_mark=self.sep_mark,
-                dec_mark=self.dec_mark,
+                min_sep_threshold=options.min_sep_threshold,
+                sep_mark=options.sep_mark,
+                dec_mark=options.dec_mark,
                 force_sign=self.force_sign,
+                group_sizes=options.group_sizes,
             )
 
             if self.compact:
@@ -508,21 +689,21 @@ class Currency(CellFormatter):
             value_formatted = _create_affix_pattern(
                 value_formatted,
                 currency_symbol,
-                placement=self.placement,
-                incl_space=self.incl_space,
+                placement=options.placement,
+                incl_space=options.incl_space,
                 is_negative=is_negative,
                 is_positive=is_positive,
                 force_sign=self.force_sign,
             )
 
-        if self.accounting:
+        if options.accounting:
             value_formatted = _apply_accounting(value_formatted, is_negative)
 
         return _apply_pattern(value_formatted, self.pattern)
 
 
 @dataclass
-class Date(CellFormatter):
+class Date(CellFormatter[None]):
     """Format date columns.
 
     Format input values to date values using one of 17 preset date styles.
@@ -533,8 +714,12 @@ class Date(CellFormatter):
     date_style: ttypes.DateStyle = "iso"
     pattern: str = "{x}"
 
-    def fmt_value(self, value: object) -> str | None:
+    def resolve_options(self, locale: _locale.Locale | None) -> None:
+        _ = locale
+
+    def fmt_value(self, value: object, options: None) -> str | None:
         """Formats an individual value."""
+        _ = options
         if value is None:
             return None
 
@@ -556,7 +741,7 @@ class Date(CellFormatter):
 
 
 @dataclass
-class Time(CellFormatter):
+class Time(CellFormatter[None]):
     """Format time columns.
 
     Format input values to time values using one of 5 preset time styles.
@@ -567,8 +752,12 @@ class Time(CellFormatter):
     time_style: ttypes.TimeStyle = "iso"
     pattern: str = "{x}"
 
-    def fmt_value(self, value: object) -> str | None:
+    def resolve_options(self, locale: _locale.Locale | None) -> None:
+        _ = locale
+
+    def fmt_value(self, value: object, options: None) -> str | None:
         """Formats an individual value."""
+        _ = options
         if value is None:
             return None
 
@@ -592,7 +781,7 @@ class Time(CellFormatter):
 
 
 @dataclass
-class Datetime(CellFormatter):
+class Datetime(CellFormatter[None]):
     """Format datetime columns.
 
     Format input values to datetime values using one of 17 preset date styles
@@ -606,8 +795,12 @@ class Datetime(CellFormatter):
     sep: str = " "
     pattern: str = "{x}"
 
-    def fmt_value(self, value: object) -> str | None:
+    def resolve_options(self, locale: _locale.Locale | None) -> None:
+        _ = locale
+
+    def fmt_value(self, value: object, options: None) -> str | None:
         """Formats an individual value."""
+        _ = options
         if value is None:
             return None
 
@@ -686,7 +879,7 @@ def _get_tf_vals(
 
 
 @dataclass
-class Tf(CellFormatter):
+class Tf(CellFormatter[None]):
     """Format boolean columns.
 
     Format boolean values using preset styles or custom text values.
@@ -699,8 +892,12 @@ class Tf(CellFormatter):
     false_val: str | None = None
     na_val: str | None = None
 
-    def fmt_value(self, value: object) -> str | None:
+    def resolve_options(self, locale: _locale.Locale | None) -> None:
+        _ = locale
+
+    def fmt_value(self, value: object, options: None) -> str | None:
         """Formats an individual value."""
+        _ = options
         # Handle None/NA values
         if value is None:
             if self.na_val is None:
@@ -724,7 +921,7 @@ class Tf(CellFormatter):
 
 
 @dataclass
-class Bytes(CellFormatter):
+class Bytes(CellFormatter[BytesOptions]):
     """Format bytes columns.
 
     Format numeric values as bytes with human-readable units. Supports either
@@ -739,14 +936,30 @@ class Bytes(CellFormatter):
     drop_trailing_zeros: bool = True
     drop_trailing_dec_mark: bool = True
     use_seps: bool = True
-    min_sep_threshold: int = 1
+    min_sep_threshold: int | None = None
     pattern: str = "{x}"
-    sep_mark: str = ","
-    dec_mark: str = "."
+    sep_mark: str | None = None
+    dec_mark: str | None = None
     force_sign: bool = False
-    incl_space: bool = True
+    incl_space: bool | None = None
+    locale: str | None = None
 
-    def fmt_value(self, value: object) -> str | None:
+    def resolve_options(self, locale: _locale.Locale | None) -> BytesOptions:
+        """Resolve locale-derived defaults before formatting."""
+        effective = _effective_locale(self.locale, locale)
+        return BytesOptions(
+            sep_mark=_locale.resolve_sep_mark(self.sep_mark, effective),
+            dec_mark=_locale.resolve_dec_mark(self.dec_mark, effective),
+            min_sep_threshold=_locale.resolve_min_sep_threshold(self.min_sep_threshold, effective),
+            group_sizes=_locale.resolve_group_sizes(effective),
+            incl_space=_locale.resolve_bool(
+                explicit=self.incl_space,
+                locale_value=effective.byte_space if effective is not None else None,
+                default=True,
+            ),
+        )
+
+    def fmt_value(self, value: object, options: BytesOptions) -> str | None:
         """Formats an individual value."""
         value = _coerce_value_to_numeric(value)
         if not isinstance(value, (float, int)):
@@ -801,16 +1014,17 @@ class Bytes(CellFormatter):
                 drop_trailing_zeros=self.drop_trailing_zeros,
                 drop_trailing_dec_mark=self.drop_trailing_dec_mark,
                 use_seps=self.use_seps,
-                min_sep_threshold=self.min_sep_threshold,
-                sep_mark=self.sep_mark,
-                dec_mark=self.dec_mark,
+                min_sep_threshold=options.min_sep_threshold,
+                sep_mark=options.sep_mark,
+                dec_mark=options.dec_mark,
                 force_sign=self.force_sign,
+                group_sizes=options.group_sizes,
             )
             value_formatted = _numeric.value_to_decimal_notation(value=value, config=sub_config)
 
             # Create a `bytes_pattern` object for affixing the `units_str`, which is the
             # string that represents the byte units
-            space_character = " " if self.incl_space else ""
+            space_character = " " if options.incl_space else ""
             bytes_pattern = f"{{x}}{space_character}{units_str}"
 
             value_formatted = bytes_pattern.replace("{x}", value_formatted)
