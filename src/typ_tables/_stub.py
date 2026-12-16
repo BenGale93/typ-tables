@@ -1,15 +1,47 @@
 """Module containing functionality related to the left hand side of the table."""
 
 import typing as t
+from collections.abc import Hashable, Sequence
 from dataclasses import dataclass, field
 
-import narwhals as nw
 from narwhals.typing import IntoDataFrame
 
 from typ_tables import _constants, ttypes
+from typ_tables._summary import is_missing_value
 
 if t.TYPE_CHECKING:
     from typ_tables._boxhead import Boxhead
+
+
+def normalize_group_key(value: object) -> ttypes.GroupKey:
+    """Normalize a group key so missing values compare consistently.
+
+    Raises:
+        TypeError: If the non-missing group key is not hashable.
+    """
+    if is_missing_value(value):
+        return None
+    if not isinstance(value, Hashable):
+        msg = f"Group keys must be hashable, got {type(value).__name__}."
+        raise TypeError(msg)
+    return value
+
+
+def normalize_group_selector(
+    groups: ttypes.GroupKey | Sequence[ttypes.GroupKey] | None,
+) -> tuple[ttypes.GroupKey, ...] | None:
+    """Normalize a scalar or sequence of selected group keys.
+
+    Strings and bytes are treated as scalar keys rather than sequences of
+    characters/bytes.
+    """
+    if groups is None:
+        return None
+    if isinstance(groups, (str, bytes)) or not isinstance(groups, Sequence):
+        items: Sequence[ttypes.GroupKey] = [t.cast("ttypes.GroupKey", groups)]
+    else:
+        items = groups
+    return tuple(dict.fromkeys(normalize_group_key(item) for item in items))
 
 
 @dataclass
@@ -17,7 +49,7 @@ class RowInfo:
     """Container class for row information."""
 
     rownum_i: int
-    group_id: str | None = None
+    group_id: ttypes.GroupKey | None = None
     rowname: str | None = None
     group_label: str | None = None
     built: bool = False
@@ -27,7 +59,7 @@ class RowInfo:
 class GroupRowInfo:
     """Container class for grouping row information."""
 
-    group_id: str
+    group_id: ttypes.GroupKey
     group_label: str | None = None
     indices: list[int] = field(default_factory=list)
     summary_row_side: str | None = None
@@ -35,7 +67,11 @@ class GroupRowInfo:
     @property
     def name(self) -> str:
         """Return the name of the group row."""
-        return self.group_label if self.group_label is not None else self.group_id
+        if self.group_label is not None:
+            return self.group_label
+        if self.group_id is None:
+            return _constants.MISSING_GROUP_LABEL
+        return str(self.group_id)
 
 
 class GroupRows(list[GroupRowInfo]):
@@ -44,28 +80,15 @@ class GroupRows(list[GroupRowInfo]):
     @classmethod
     def from_data(cls, data: ttypes.Data[IntoDataFrame], group_key: str) -> t.Self:
         """Create an instance from the underlying data."""
-        group_map: dict[t.Any, list[int]] = {}
-        unique_values = data.select(nw.col(group_key).unique())
-        for group in unique_values[group_key]:
-            row_indices = data.filter(nw.col(group_key) == nw.lit(group))[
-                _constants.ROW_INDEX
-            ].to_list()
-            group_map[group] = row_indices
+        group_map: dict[ttypes.GroupKey, list[int]] = {}
+        group_values = data[group_key].to_list()
+        row_indices = data[_constants.ROW_INDEX].to_list()
+        for group, row_index in zip(group_values, row_indices, strict=True):
+            group_map.setdefault(normalize_group_key(group), []).append(row_index)
 
         return cls(
-            [
-                GroupRowInfo(group_id=str(group_id), indices=ind)
-                for group_id, ind in group_map.items()
-            ]
+            [GroupRowInfo(group_id=group_id, indices=ind) for group_id, ind in group_map.items()]
         )
-
-    def reorder(self, group_ids: list[str]) -> t.Self:
-        """Reorder the group rows to match the group_ids."""
-        current_order = {grp.group_id: i for i, grp in enumerate(self)}
-
-        reordered = [self[current_order[g]] for g in group_ids]
-
-        return self.__class__(reordered)
 
     def indices_map(self, n: int) -> list[tuple[int, GroupRowInfo | None]]:
         """Return pairs of row index, group label for all rows in data.
@@ -113,7 +136,11 @@ class Stub:
         n_rows = len(data)
         row_indices = list(range(n_rows))
 
-        group_id = data[groupname_col].to_list() if groupname_col is not None else [None] * n_rows
+        group_id = (
+            [normalize_group_key(group) for group in data[groupname_col].to_list()]
+            if groupname_col is not None
+            else [None] * n_rows
+        )
 
         row_names = data[rowname_col].to_list() if rowname_col is not None else [None] * n_rows
 
@@ -121,14 +148,10 @@ class Stub:
         # `_stub` from that
         row_info = [RowInfo(*i) for i in zip(row_indices, group_id, row_names, strict=False)]
 
-        # create groups, and ensure they're ordered by first observed
-        group_names = list(
-            {row.group_id: True for row in row_info if row.group_id is not None}.keys()
-        )
         if groupname_col is None:
             group_rows = GroupRows([])
         else:
-            group_rows = GroupRows.from_data(data, group_key=groupname_col).reorder(group_names)
+            group_rows = GroupRows.from_data(data, group_key=groupname_col)
 
         return cls(row_info, group_rows)
 
@@ -144,4 +167,8 @@ class Stub:
         for group_row in self.group_rows:
             first_index = group_row.indices[0]
             cell_content = data.item(row=first_index, column=rowgroup_var)
-            group_row.group_label = str(cell_content)
+            group_row.group_label = (
+                _constants.MISSING_GROUP_LABEL
+                if is_missing_value(cell_content)
+                else str(cell_content)
+            )

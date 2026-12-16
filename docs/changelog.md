@@ -7,10 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Added
+
+* `TypTable.summary_rows()` and `TypTable.grand_summary_rows()` for computed
+  per-group and table-wide aggregate rows. Values are computed from the source
+  data with Narwhals expressions, inherit column-scoped formatters, and render
+  missing columns or missing aggregates as `missing_text` (default `—`).
+* `LocSummary`, `LocSummaryStub`, `LocGrandSummary`, and `LocGrandSummaryStub`
+  for styling summary rows by original group key, column, row label, or row
+  position.
+
 ### Changed
 
 * `fmt_currency` defaults to the currency's decimal places (zero when undefined).
   Set `decimals` explicitly to override this default.
+
+### Fixed
+
+* Row groups now support missing, empty, and non-string group keys with
+  type-preserving group matching. Previously non-string keys could raise a
+  `KeyError` and rows with a missing group key were dropped from the rendered
+  body. Missing group labels now render consistently as `—` across backends.
 
 ## 0.4.0 - 2026-10-17
 

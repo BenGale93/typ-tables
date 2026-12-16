@@ -8,8 +8,9 @@ import narwhals as nw
 from narwhals.typing import IntoDataFrame
 
 from typ_tables._location import ColumnSelector, RowSelector, resolve_columns, resolve_rows
+from typ_tables._stub import normalize_group_key, normalize_group_selector
 from typ_tables._style import CellStyle, CellStyleForCell, StyleHolder, TextStyle, TextStyleForCell
-from typ_tables.ttypes import Data
+from typ_tables.ttypes import Data, GroupKey
 
 
 @dataclass
@@ -312,7 +313,7 @@ class LocStub:
         return StyledLocStub(style=style_holders, rows=self.rows)
 
 
-Groups = list[str]
+Groups = list[GroupKey]
 
 
 @dataclass
@@ -320,21 +321,16 @@ class StyledLocRowGroup(StyledLoc):
     """Styled Marker locator selecting the table row groups."""
 
     style: StyleHolder
-    group: str | list[str] | None = None
+    group: GroupKey | t.Sequence[GroupKey] | None = None
 
     def resolve(self, data: Data[IntoDataFrame], group_key: str) -> Groups:
         """Resolve which cells in data to apply the style to."""
-        unique_values = [
-            str(v) for v in data.select(nw.col(group_key).unique())[group_key].to_list()
-        ]
-        if self.group is None:
-            groups = unique_values
-        elif isinstance(self.group, list):
-            groups = [u for u in unique_values if u in self.group]
-        else:
-            groups = [u for u in unique_values if u == self.group]
-
-        return groups
+        raw_values = data.select(nw.col(group_key).unique())[group_key].to_list()
+        unique_values = list(dict.fromkeys(normalize_group_key(v) for v in raw_values))
+        selected = normalize_group_selector(self.group)
+        if selected is None:
+            return unique_values
+        return [value for value in unique_values if value in selected]
 
 
 @dataclass
@@ -346,11 +342,12 @@ class LocRowGroup:
     labels.
     """
 
-    group: str | list[str] | None = None
-    """Row-group label or labels to select.
+    group: GroupKey | t.Sequence[GroupKey] | None = None
+    """Row-group key or keys to select.
 
-    `None` selects every row group. A string selects the matching group label.
-    A list selects all matching labels in the list.
+    `None` selects every row group. A scalar selects the matching group key
+    (matching its original type when possible), and a list selects all matching
+    keys in the list. Use `[None]` to select a group whose key is missing.
     """
 
     def _apply_style(
@@ -401,11 +398,11 @@ class RowGroupStyles:
         """
         self.styles.append(StyleForGroups(groups, style))
 
-    def get_style(self, group_id: str, default: StyleHolder) -> StyleHolder:
+    def get_style(self, group_id: GroupKey, default: StyleHolder) -> StyleHolder:
         """Resolve the merged style for a given row-group identifier.
 
         Args:
-            group_id: Row-group identifier to resolve.
+            group_id: Normalized row-group key to resolve.
             default: Default row group style.
 
         Returns:
@@ -459,6 +456,250 @@ class LocSpanner:
         return StyledLocSpanner(
             style=StyleHolder(text=text_style_for_cell, cell=cell_style_for_cell),
             spanner_ids=self.spanner_ids,
+        )
+
+
+SummaryRowSelector = str | list[str] | int | list[int] | None
+"""Selector for summary rows within a group or grand summary section.
+
+A string or list of strings selects rows by label; an integer or list of
+integers selects rows by zero-based position, with negative positions
+counting from the end. Positions follow rendered summary row order, with top
+rows before bottom rows.
+"""
+
+
+def resolve_summary_row_positions(selector: SummaryRowSelector, labels: list[str]) -> list[int]:
+    """Resolve a summary row selector to positions within `labels`.
+
+    Args:
+        selector: Row labels, positions, or `None` to select all rows.
+        labels: Summary row labels ordered by position.
+
+    Returns:
+        Matching zero-based positions, in first-seen order.
+
+    Raises:
+        IndexError: If an integer position is outside the valid range.
+    """
+    if selector is None:
+        return list(range(len(labels)))
+    items = [selector] if isinstance(selector, (str, int)) else selector
+    positions: list[int] = []
+    for item in items:
+        if isinstance(item, str):
+            positions.extend(i for i, label in enumerate(labels) if label == item)
+        else:
+            position = item + len(labels) if item < 0 else item
+            if not 0 <= position < len(labels):
+                msg = (
+                    f"Summary row index {item} is out of range: "
+                    f"there are {len(labels)} summary rows."
+                )
+                raise IndexError(msg)
+            positions.append(position)
+    return list(dict.fromkeys(positions))
+
+
+@dataclass
+class StyledLocSummary(StyledLoc):
+    """Styled marker locator selecting group summary data cells."""
+
+    style: StyleHolder
+    groups: GroupKey | t.Sequence[GroupKey] | None = None
+    columns: ColumnSelector | None = None
+    rows: SummaryRowSelector = None
+
+
+@dataclass
+class LocSummary:
+    """Select data cells in group summary rows.
+
+    Group summary rows are added with `TypTable.summary_rows`. Use `groups`
+    to limit styling to specific row groups, `columns` to limit styling to
+    specific columns, and `rows` to select summary rows by label or position.
+    """
+
+    groups: GroupKey | t.Sequence[GroupKey] | None = None
+    """Row group key or keys to select.
+
+    `None` selects all groups. Use `[None]` to select a group whose key is
+    missing. Unknown keys are ignored. Strings and bytes are treated as scalar
+    keys rather than sequences.
+    """
+    columns: ColumnSelector | None = None
+    """Columns whose summary cells should be selected."""
+    rows: SummaryRowSelector = None
+    """Summary rows selected by label or position. `None` selects all rows."""
+
+    def _apply_style(
+        self,
+        data: Data[IntoDataFrame],  # noqa: ARG002
+        text: TextStyle | None = None,
+        cell: CellStyle | None = None,
+    ) -> StyledLocSummary:
+        """Build a styled group summary locator.
+
+        Args:
+            data: Source data used for style resolution.
+            text: Optional text style selector for summary cells.
+            cell: Optional cell style selector for summary cells.
+
+        Returns:
+            Styled group summary locator with resolved style values.
+        """
+        text_style_for_cell = text.get_single() if text is not None else TextStyleForCell()
+        cell_style_for_cell = cell.get_single() if cell is not None else CellStyleForCell()
+
+        return StyledLocSummary(
+            style=StyleHolder(text=text_style_for_cell, cell=cell_style_for_cell),
+            groups=self.groups,
+            columns=self.columns,
+            rows=self.rows,
+        )
+
+
+@dataclass
+class StyledLocSummaryStub(StyledLoc):
+    """Styled marker locator selecting group summary stub cells."""
+
+    style: StyleHolder
+    groups: GroupKey | t.Sequence[GroupKey] | None = None
+    rows: SummaryRowSelector = None
+
+
+@dataclass
+class LocSummaryStub:
+    """Select label cells in group summary rows.
+
+    These are the summary row labels shown in the stub column.
+    """
+
+    groups: GroupKey | t.Sequence[GroupKey] | None = None
+    """Row group key or keys to select.
+
+    `None` selects all groups. Use `[None]` to select a group whose key is
+    missing. Unknown keys are ignored. Strings and bytes are treated as scalar
+    keys rather than sequences.
+    """
+    rows: SummaryRowSelector = None
+    """Summary rows selected by label or position. `None` selects all rows."""
+
+    def _apply_style(
+        self,
+        data: Data[IntoDataFrame],  # noqa: ARG002
+        text: TextStyle | None = None,
+        cell: CellStyle | None = None,
+    ) -> StyledLocSummaryStub:
+        """Build a styled group summary stub locator.
+
+        Args:
+            data: Source data used for style resolution.
+            text: Optional text style selector for summary stub cells.
+            cell: Optional cell style selector for summary stub cells.
+
+        Returns:
+            Styled group summary stub locator with resolved style values.
+        """
+        text_style_for_cell = text.get_single() if text is not None else TextStyleForCell()
+        cell_style_for_cell = cell.get_single() if cell is not None else CellStyleForCell()
+
+        return StyledLocSummaryStub(
+            style=StyleHolder(text=text_style_for_cell, cell=cell_style_for_cell),
+            groups=self.groups,
+            rows=self.rows,
+        )
+
+
+@dataclass
+class StyledLocGrandSummary(StyledLoc):
+    """Styled marker locator selecting grand summary data cells."""
+
+    style: StyleHolder
+    columns: ColumnSelector | None = None
+    rows: SummaryRowSelector = None
+
+
+@dataclass
+class LocGrandSummary:
+    """Select data cells in grand summary rows.
+
+    Grand summary rows are added with `TypTable.grand_summary_rows`. Use
+    `columns` to limit styling to specific columns and `rows` to select
+    summary rows by label or position.
+    """
+
+    columns: ColumnSelector | None = None
+    """Columns whose summary cells should be selected."""
+    rows: SummaryRowSelector = None
+    """Summary rows selected by label or position. `None` selects all rows."""
+
+    def _apply_style(
+        self,
+        data: Data[IntoDataFrame],  # noqa: ARG002
+        text: TextStyle | None = None,
+        cell: CellStyle | None = None,
+    ) -> StyledLocGrandSummary:
+        """Build a styled grand summary locator.
+
+        Args:
+            data: Source data used for style resolution.
+            text: Optional text style selector for grand summary cells.
+            cell: Optional cell style selector for grand summary cells.
+
+        Returns:
+            Styled grand summary locator with resolved style values.
+        """
+        text_style_for_cell = text.get_single() if text is not None else TextStyleForCell()
+        cell_style_for_cell = cell.get_single() if cell is not None else CellStyleForCell()
+
+        return StyledLocGrandSummary(
+            style=StyleHolder(text=text_style_for_cell, cell=cell_style_for_cell),
+            columns=self.columns,
+            rows=self.rows,
+        )
+
+
+@dataclass
+class StyledLocGrandSummaryStub(StyledLoc):
+    """Styled marker locator selecting grand summary stub cells."""
+
+    style: StyleHolder
+    rows: SummaryRowSelector = None
+
+
+@dataclass
+class LocGrandSummaryStub:
+    """Select label cells in grand summary rows.
+
+    These are the grand summary row labels shown in the stub column.
+    """
+
+    rows: SummaryRowSelector = None
+    """Summary rows selected by label or position. `None` selects all rows."""
+
+    def _apply_style(
+        self,
+        data: Data[IntoDataFrame],  # noqa: ARG002
+        text: TextStyle | None = None,
+        cell: CellStyle | None = None,
+    ) -> StyledLocGrandSummaryStub:
+        """Build a styled grand summary stub locator.
+
+        Args:
+            data: Source data used for style resolution.
+            text: Optional text style selector for grand summary stub cells.
+            cell: Optional cell style selector for grand summary stub cells.
+
+        Returns:
+            Styled grand summary stub locator with resolved style values.
+        """
+        text_style_for_cell = text.get_single() if text is not None else TextStyleForCell()
+        cell_style_for_cell = cell.get_single() if cell is not None else CellStyleForCell()
+
+        return StyledLocGrandSummaryStub(
+            style=StyleHolder(text=text_style_for_cell, cell=cell_style_for_cell),
+            rows=self.rows,
         )
 
 

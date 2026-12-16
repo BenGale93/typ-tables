@@ -19,11 +19,21 @@ Some locators select a single table region and need no arguments, such as
 or row groups. Column-based locators use `ColumnSelector`; row-based locators
 use `RowSelector`.
 
+Summary rows have dedicated locators: `LocSummary` and `LocSummaryStub` for
+group summaries, and `LocGrandSummary` and `LocGrandSummaryStub` for grand
+summaries. Their `rows=` argument uses `SummaryRowSelector`, accepting summary
+row labels or zero-based positions. Positions follow rendered order, with top
+rows before bottom rows. Group summary locators also accept `groups=`; keys are
+matched using their original values (so `1` and `"1"` remain distinct), `None`
+selects all groups, and `[None]` selects a group whose key is missing.
+
 ## Selectors
 
 ::: typ_tables.ColumnSelector
 
 ::: typ_tables.RowSelector
+
+::: typ_tables.SummaryRowSelector
 
 ## Locators
 

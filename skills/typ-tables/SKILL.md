@@ -96,6 +96,43 @@ Prefer the specialized `fmt_*` method for the data type:
 Apply formatting before or after labels and styles as convenient; the builder
 stores rules and renders them at `to_typst()`.
 
+## Summary Rows
+
+Use `summary_rows()` to add aggregate rows per row group and
+`grand_summary_rows()` to add aggregate rows over the whole table. Both take a
+mapping from row labels to Narwhals aggregate expressions. `summary_rows()`
+requires `groupname_col=`; `grand_summary_rows()` works with or without groups.
+
+```python
+import narwhals as nw
+
+table = (
+    TypTable(df, rowname_col="product", groupname_col="category")
+    .fmt_currency(columns="revenue", currency="USD")
+    .summary_rows(
+        fns={"Total": nw.col("units", "revenue").sum()},
+        groups=["Computing"],
+    )
+    .grand_summary_rows(
+        fns={
+            "Grand Total": nw.col("units", "revenue").sum(),
+            "Average": nw.col("units", "revenue").mean(),
+        }
+    )
+)
+```
+
+Summary values are computed from the source data before formatting and inherit
+the table's column formatters for matching columns; formatter row selectors are
+ignored for summary rows. Columns not produced by an expression, or whose
+aggregate is missing, render as `missing_text=` (default `"—"`), which takes
+precedence over `sub_missing()`. `groups=` accepts original group key values
+(not just strings); `None` selects every group, `[None]` selects a missing-key
+group, and unknown keys are ignored. Both methods accept `side="top"` or
+`side="bottom"` (default). When no `rowname_col=` is set, grand summaries add
+an unlabelled stub column for their labels. Missing group labels render as
+`"—"` consistently across backends.
+
 ## Labels, Headers, Footers, And Spanners
 
 Common table structure methods:
@@ -147,6 +184,10 @@ Useful locators:
 - `LocStub(rows=None)` for row labels.
 - `LocStubhead()` for the stub head.
 - `LocRowGroup(group=None)` for row-group labels.
+- `LocSummary(groups=None, columns=None, rows=None)` for group summary values.
+- `LocSummaryStub(groups=None, rows=None)` for group summary labels.
+- `LocGrandSummary(columns=None, rows=None)` for grand summary values.
+- `LocGrandSummaryStub(rows=None)` for grand summary labels.
 - `LocSpanner(spanner_ids=None)` for spanner cells.
 - `LocFooter()` for footer notes.
 
