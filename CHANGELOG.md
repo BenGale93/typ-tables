@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `fmt_percentage`, `fmt_scientific`, `fmt_engineering`, `fmt_currency`, and
   `fmt_bytes`. Locale data controls decimal and grouping marks, grouping widths
   and thresholds, percentage and currency placement/spacing/accounting,
-  scientific exponent symbols, and byte unit spacing. Explicit formatter
+  scientific exponent symbols, and byte decimal/group marks. Explicit formatter
   arguments take precedence over locale values. Without a locale, output is
   unchanged and the host OS locale is never read. Date/time locale conventions
   are not included yet.

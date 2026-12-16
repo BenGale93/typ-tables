@@ -76,7 +76,6 @@ class Locale:
     minus_sign: str
     nan: str
     infinity: str
-    byte_space: bool = True
 
 
 @cache
@@ -141,8 +140,7 @@ def _to_locale(row: LocalesDataDict) -> Locale:
     percent_placement, percent_space = _parse_affix(row["percent_format"], "%")
     currency_placement, currency_space = _parse_affix(row["currency_format"], "¤")
 
-    group = row["group"]
-    group_mark = " " if group in {"", "\u00a0"} else group
+    group_mark = row["group"]
     currency_code = row["currency_code"] or None
 
     return Locale(

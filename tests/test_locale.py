@@ -94,9 +94,9 @@ class TestLocaleResolution:
     def test_normalization_caches_shared_locale_objects(self):
         assert _locale.resolve_locale("en-US") is _locale.resolve_locale("en")
 
-    def test_group_mark_normalization(self):
+    def test_group_mark_preserves_nbsp(self):
         af = _locale.resolve_locale("af")
-        assert af.group_mark == " "
+        assert af.group_mark == "\u00a0"
 
     def test_left_percent_and_bidi_currency(self):
         ku = _locale.resolve_locale("ku")

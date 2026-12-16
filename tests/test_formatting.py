@@ -1218,7 +1218,7 @@ class TestLocaleFormatting:
         assert "[1,5 kB]" in result
         assert len(table_check(result)) == 0
 
-    def test_bytes_explicit_space_overrides_locale(self, table_check):
+    def test_bytes_explicit_incl_space(self, table_check):
         df = pl.DataFrame({"n": [1500]})
         table = TypTable(df)  # pyrefly: ignore [bad-argument-type]
         result = table.fmt_bytes(columns="n", locale="de-DE", incl_space=False).to_typst()

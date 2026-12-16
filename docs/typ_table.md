@@ -93,7 +93,8 @@ Locale defaults affect `fmt_number`, `fmt_integer`, `fmt_percentage`,
 `fmt_scientific`, `fmt_engineering`, `fmt_currency`, and `fmt_bytes`. They
 control decimal and grouping marks, grouping widths and thresholds, percentage
 and currency placement and spacing, accounting negatives, scientific exponent
-symbols, and byte unit spacing. Date and time localization is not covered yet.
+symbols, and byte decimal and grouping marks. Date and time localization is not
+covered yet.
 
 Explicit formatter arguments take precedence over the locale, and a per-call
 `locale=` takes precedence over the table-level locale:

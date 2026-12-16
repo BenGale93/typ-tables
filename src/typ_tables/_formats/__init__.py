@@ -944,7 +944,7 @@ class Bytes(CellFormatter[BytesOptions]):
     sep_mark: str | None = None
     dec_mark: str | None = None
     force_sign: bool = False
-    incl_space: bool | None = None
+    incl_space: bool = True
     locale: str | None = None
 
     def resolve_options(self, locale: _locale.Locale | None) -> BytesOptions:
@@ -955,11 +955,7 @@ class Bytes(CellFormatter[BytesOptions]):
             dec_mark=_locale.resolve_dec_mark(self.dec_mark, effective),
             min_sep_threshold=_locale.resolve_min_sep_threshold(self.min_sep_threshold, effective),
             group_sizes=_locale.resolve_group_sizes(effective),
-            incl_space=_locale.resolve_bool(
-                explicit=self.incl_space,
-                locale_value=effective.byte_space if effective is not None else None,
-                default=True,
-            ),
+            incl_space=self.incl_space,
         )
 
     def fmt_value(self, value: object, options: BytesOptions) -> str | None:

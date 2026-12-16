@@ -1161,7 +1161,7 @@ class TypTable:
         sep_mark: str | None = None,
         dec_mark: str | None = None,
         force_sign: bool = False,
-        incl_space: bool | None = None,
+        incl_space: bool = True,
         locale: str | None = None,
     ) -> t.Self:
         """Format selected numeric values as bytes with human-readable units.
@@ -1210,7 +1210,7 @@ class TypTable:
                 showing a sign for all values except zero)? If so, use `True` for this option.
                 The default is `False`, where only negative numbers will display a minus sign.
             incl_space: An option for whether to include a space between the value and the
-                unit symbol. Defaults to the locale's byte spacing, or `True`.
+                unit symbol. The default is to include a space character.
             locale: Optional locale override for this formatting call. Defaults to
                 the table-level locale.
 

@@ -122,7 +122,7 @@ table = (
   `fmt_percentage`, `fmt_scientific`, `fmt_engineering`, `fmt_currency`, and
   `fmt_bytes`. Locale data controls decimal/grouping marks, grouping widths and
   thresholds, percentage/currency placement and spacing, accounting negatives,
-  scientific exponent symbols, and byte spacing.
+  scientific exponent symbols, and byte decimal/grouping marks.
 - Precedence: explicit formatter arguments win over the per-call `locale=`,
   which wins over the table-level locale, which wins over existing defaults.
 - `tab_options(locale=...)` can be called before or after `fmt_*` methods.
