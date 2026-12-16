@@ -715,6 +715,7 @@ class Date(CellFormatter[None]):
     pattern: str = "{x}"
 
     def resolve_options(self, locale: _locale.Locale | None) -> None:
+        # Date/time localization (CLDR patterns, names, and ordering) is deferred to #52.
         _ = locale
 
     def fmt_value(self, value: object, options: None) -> str | None:
@@ -753,6 +754,7 @@ class Time(CellFormatter[None]):
     pattern: str = "{x}"
 
     def resolve_options(self, locale: _locale.Locale | None) -> None:
+        # Date/time localization (CLDR patterns, names, and ordering) is deferred to #52.
         _ = locale
 
     def fmt_value(self, value: object, options: None) -> str | None:
@@ -796,6 +798,7 @@ class Datetime(CellFormatter[None]):
     pattern: str = "{x}"
 
     def resolve_options(self, locale: _locale.Locale | None) -> None:
+        # Date/time localization (CLDR patterns, names, and ordering) is deferred to #52.
         _ = locale
 
     def fmt_value(self, value: object, options: None) -> str | None:

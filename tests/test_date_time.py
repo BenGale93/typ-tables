@@ -362,3 +362,37 @@ def test_time_invalid_style():
 
     with pytest.raises(ValueError, match="time_style must be one of"):
         table.to_typst()
+
+
+def test_table_locale_preserves_date_time_formatting(table_check):
+    df = pl.DataFrame(
+        {
+            "date": [date(2024, 1, 2)],
+            "time": [time(14, 35, 0)],
+            "datetime": [datetime(2024, 1, 2, 14, 35, 0)],
+        }
+    )
+
+    # pyrefly: ignore [bad-argument-type]
+    baseline_table = TypTable(df)
+    baseline = (
+        baseline_table.fmt_date(columns="date")
+        .fmt_time(columns="time")
+        .fmt_datetime(columns="datetime")
+        .to_typst()
+    )
+
+    # pyrefly: ignore [bad-argument-type]
+    localized_table = TypTable(df, locale="de-DE")
+    localized = (
+        localized_table.fmt_date(columns="date")
+        .fmt_time(columns="time")
+        .fmt_datetime(columns="datetime")
+        .to_typst()
+    )
+
+    assert localized == baseline
+    assert "[2024-01-02]" in localized
+    assert "[14:35:00]" in localized
+    assert "[2024-01-02 14:35:00]" in localized
+    assert len(table_check(localized)) == 0
