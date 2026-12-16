@@ -24,6 +24,22 @@ typst = (
 )
 ```
 
+## DataFrame Inputs
+
+`TypTable` accepts eager DataFrame-like objects supported by Narwhals, such as
+Polars, pandas, or PyArrow tables. Use `DataFrameLike` to annotate helper
+functions that pass a DataFrame to `TypTable`:
+
+```python
+from typ_tables import DataFrameLike
+
+
+def render_table(df: DataFrameLike) -> str:
+    return TypTable(df).to_typst()
+```
+
+::: typ_tables.ttypes.DataFrameLike
+
 ## Table Creation and Rendering
 
 ::: typ_tables.TypTable

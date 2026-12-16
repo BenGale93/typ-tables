@@ -214,7 +214,6 @@ class TestStyleBody:
         )
 
         table = (
-            # pyrefly: ignore [bad-argument-type]
             TypTable(df, rowname_col="item")
             .fmt_percentage(columns="margin", decimals=1)
             .tab_style(
@@ -474,7 +473,6 @@ class TestStyleColumnLabels:
         df = pl.DataFrame({"n": [1.0, 2.0], "s": ["a", "b"]})
 
         table = (
-            # pyrefly: ignore [bad-argument-type]
             TypTable(df)
             .fmt_number(columns="n")
             .tab_style(
@@ -746,7 +744,6 @@ def test_apply_multiple_text_styles(table_check, basic_data) -> None:
 def test_test_fractions(table_check) -> None:
     data = pl.DataFrame({"Fractions": ["1/2", "1/3"]})
     table = (
-        # pyrefly: ignore [bad-argument-type]
         TypTable(data)
         .tab_style(
             text=style.TextStyle(fractions=True),

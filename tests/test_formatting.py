@@ -60,7 +60,6 @@ class TestSubMissing:
     def test_to_typst_string_containing_nan_is_not_replaced(self, table_check) -> None:
         # `"financial"` and `"banana"` contain `"nan"` as a substring but are not missing.
         df = pl.DataFrame({"s": ["financial", "banana", "nan", "hello"]})
-        # pyrefly: ignore [bad-argument-type]
         table = TypTable(df).sub_missing(columns="s", missing_text="<MISSING>")
         result = table.to_typst()
 
@@ -114,7 +113,6 @@ class TestFString:
             }
         )
 
-        # pyrefly: ignore [bad-argument-type]
         table = TypTable(df).fmt(f_string="^{}*", columns="string")
         result = table.to_typst()
 
@@ -132,7 +130,6 @@ class TestFString:
             }
         )
 
-        # pyrefly: ignore [bad-argument-type]
         table = TypTable(df).fmt(f_string="^{}*", columns="string").fmt(f_string="_{}_")
         result = table.to_typst()
 
@@ -228,7 +225,6 @@ def test_numeric(table_check, args, result):
         }
     )
 
-    # pyrefly: ignore [bad-argument-type]
     table = TypTable(df).fmt_number(**args)
     typst_table = table.to_typst()
 
@@ -337,7 +333,6 @@ class TestMinSepThreshold:
     def test_number_boundaries(self, table_check, threshold, value, expected):
         df = pl.DataFrame({"n": [value]})
         result = (
-            # pyrefly: ignore [bad-argument-type]
             TypTable(df).fmt_number(columns="n", decimals=0, min_sep_threshold=threshold).to_typst()
         )
 
@@ -348,7 +343,6 @@ class TestMinSepThreshold:
     def test_number_n_sigfig_threshold(self, table_check, threshold, expected):
         df = pl.DataFrame({"n": [12345]})
         result = (
-            # pyrefly: ignore [bad-argument-type]
             TypTable(df).fmt_number(columns="n", n_sigfig=5, min_sep_threshold=threshold).to_typst()
         )
 
@@ -358,7 +352,6 @@ class TestMinSepThreshold:
     def test_use_seps_false_wins(self, table_check):
         df = pl.DataFrame({"n": [123456]})
         result = (
-            # pyrefly: ignore [bad-argument-type]
             TypTable(df)
             .fmt_number(columns="n", decimals=0, use_seps=False, min_sep_threshold=1)
             .to_typst()
@@ -369,7 +362,7 @@ class TestMinSepThreshold:
 
     def test_integer(self, table_check):
         df = pl.DataFrame({"n": [1234, 12345]})
-        table = TypTable(df)  # pyrefly: ignore [bad-argument-type]
+        table = TypTable(df)
         result = table.fmt_integer(columns="n", min_sep_threshold=2).to_typst()
 
         assert "[1234]" in result
@@ -380,7 +373,6 @@ class TestMinSepThreshold:
     def test_percentage(self, table_check, threshold, expected):
         df = pl.DataFrame({"n": [123.45]})
         result = (
-            # pyrefly: ignore [bad-argument-type]
             TypTable(df)
             .fmt_percentage(columns="n", decimals=0, min_sep_threshold=threshold)
             .to_typst()
@@ -396,7 +388,6 @@ class TestMinSepThreshold:
     def test_currency(self, table_check, threshold, expected):
         df = pl.DataFrame({"n": [12345.0]})
         result = (
-            # pyrefly: ignore [bad-argument-type]
             TypTable(df)
             .fmt_currency(columns="n", currency="USD", min_sep_threshold=threshold)
             .to_typst()
@@ -407,7 +398,7 @@ class TestMinSepThreshold:
 
     def test_bytes(self, table_check):
         df = pl.DataFrame({"n": [12345]})
-        table = TypTable(df)  # pyrefly: ignore [bad-argument-type]
+        table = TypTable(df)
         result = table.fmt_bytes(columns="n", min_sep_threshold=3).to_typst()
 
         assert "[12.3 kB]" in result
@@ -415,7 +406,7 @@ class TestMinSepThreshold:
 
     def test_pandas_backend(self, table_check):
         df = pl.DataFrame({"n": [1234, 12345]}).to_pandas()
-        table = TypTable(df)  # pyrefly: ignore [bad-argument-type]
+        table = TypTable(df)
         result = table.fmt_number(columns="n", decimals=0, min_sep_threshold=2).to_typst()
 
         assert "[1234]" in result
@@ -425,7 +416,7 @@ class TestMinSepThreshold:
     @pytest.mark.parametrize("threshold", [0, -1, 1.5, True, "2"])
     def test_invalid_threshold(self, threshold):
         df = pl.DataFrame({"n": [1234]})
-        table = TypTable(df)  # pyrefly: ignore [bad-argument-type]
+        table = TypTable(df)
 
         with pytest.raises(ValueError, match="must be an integer of 1 or more"):
             table.fmt_number(columns="n", min_sep_threshold=threshold)
@@ -436,7 +427,7 @@ class TestMinSepThreshold:
     )
     def test_all_methods_validate_threshold(self, method):
         df = pl.DataFrame({"n": [1234]})
-        table = TypTable(df)  # pyrefly: ignore [bad-argument-type]
+        table = TypTable(df)
         kwargs = {"currency": "USD"} if method == "fmt_currency" else {}
 
         with pytest.raises(ValueError, match="must be an integer of 1 or more"):
@@ -446,7 +437,6 @@ class TestMinSepThreshold:
 def test_numeric_string_column(table_check):
     df = pl.DataFrame({"string": ["stuff", "1.2653"]})
 
-    # pyrefly: ignore [bad-argument-type]
     table = TypTable(df).fmt_number()
     typst_table = table.to_typst()
 
@@ -465,7 +455,6 @@ def test_string_column_fmt_numeric_and_integer(table_check):
         }
     )
 
-    # pyrefly: ignore [bad-argument-type]
     table = TypTable(df).fmt_number(columns="string").fmt_integer(columns="other_string")
     typst_table = table.to_typst()
 
@@ -539,7 +528,6 @@ def test_integer(table_check, args, result):
         }
     )
 
-    # pyrefly: ignore [bad-argument-type]
     table = TypTable(df).fmt_integer(**args)
     typst_table = table.to_typst()
 
@@ -611,7 +599,6 @@ def test_percentage(table_check, args, result):
         }
     )
 
-    # pyrefly: ignore [bad-argument-type]
     table = TypTable(df).fmt_percentage(**args)
     typst_table = table.to_typst()
 
@@ -692,7 +679,6 @@ def test_scientific(table_check, args, result):
         }
     )
 
-    # pyrefly: ignore [bad-argument-type]
     table = TypTable(df).fmt_scientific(**args)
     typst_table = table.to_typst()
 
@@ -773,7 +759,6 @@ def test_engineering(table_check, args, result):
         }
     )
 
-    # pyrefly: ignore [bad-argument-type]
     table = TypTable(df).fmt_engineering(**args)
     typst_table = table.to_typst()
 
@@ -858,7 +843,6 @@ def test_currency(table_check, args, result):
         }
     )
 
-    # pyrefly: ignore [bad-argument-type]
     table = TypTable(df).fmt_currency(**args)
     typst_table = table.to_typst()
 
@@ -872,7 +856,7 @@ def test_currency(table_check, args, result):
 def test_currency_exponents(table_check):
     df = pl.DataFrame({"amount": [1234.567] * 6})
     table = (
-        TypTable(df)  # pyrefly: ignore [bad-argument-type]
+        TypTable(df)
         .fmt_currency(rows=[0], currency="JPY")
         .fmt_currency(rows=[1], currency="BHD")
         .fmt_currency(rows=[2], currency="USD")
@@ -889,7 +873,6 @@ def test_currency_exponents(table_check):
 def test_currency_bad_code():
     df = pl.DataFrame({"test": [10]})
 
-    # pyrefly: ignore [bad-argument-type]
     table = TypTable(df).fmt_currency(currency="TST")
 
     with pytest.raises(ValueError, match=r"'TST' is not a recognised"):
@@ -899,7 +882,6 @@ def test_currency_bad_code():
 def test_currency_use_subunits_false(table_check):
     df = pl.DataFrame({"float": [1234.56, 0.6, 2.5, 1e20, None]})
 
-    # pyrefly: ignore [bad-argument-type]
     table = TypTable(df).fmt_currency(currency="USD", use_subunits=False)
     typst_table = table.to_typst()
 
@@ -973,7 +955,6 @@ def test_bytes(table_check, args, result):
         }
     )
 
-    # pyrefly: ignore [bad-argument-type]
     table = TypTable(df).fmt_bytes(**args)
     typst_table = table.to_typst()
 
@@ -997,7 +978,6 @@ def test_bytes_special_values(table_check):
         }
     )
 
-    # pyrefly: ignore [bad-argument-type]
     table = TypTable(df).fmt_bytes()
     typst_table = table.to_typst()
 
@@ -1020,7 +1000,7 @@ class TestLocaleFormatting:
     )
     def test_number_locales(self, table_check, locale, expected):
         df = pl.DataFrame({"n": [1234.5]})
-        table = TypTable(df)  # pyrefly: ignore [bad-argument-type]
+        table = TypTable(df)
         result = table.fmt_number(columns="n", locale=locale).to_typst()
 
         assert f"[{expected}]" in result
@@ -1028,7 +1008,7 @@ class TestLocaleFormatting:
 
     def test_table_locale_applies_to_formatter(self, table_check):
         df = pl.DataFrame({"n": [1234.5]})
-        table = TypTable(df, locale="de-DE")  # pyrefly: ignore [bad-argument-type]
+        table = TypTable(df, locale="de-DE")
         result = table.fmt_number(columns="n").to_typst()
 
         assert "[1.234,50]" in result
@@ -1036,7 +1016,7 @@ class TestLocaleFormatting:
 
     def test_tab_options_locale_after_formatter(self, table_check):
         df = pl.DataFrame({"n": [1234.5]})
-        table = TypTable(df)  # pyrefly: ignore [bad-argument-type]
+        table = TypTable(df)
         result = table.fmt_number(columns="n").tab_options(locale="de-DE").to_typst()
 
         assert "[1.234,50]" in result
@@ -1044,7 +1024,7 @@ class TestLocaleFormatting:
 
     def test_per_call_locale_overrides_table_locale(self, table_check):
         df = pl.DataFrame({"n": [1234.5]})
-        table = TypTable(df, locale="de-DE")  # pyrefly: ignore [bad-argument-type]
+        table = TypTable(df, locale="de-DE")
         result = table.fmt_number(columns="n", locale="en-US").to_typst()
 
         assert "[1,234.50]" in result
@@ -1052,7 +1032,7 @@ class TestLocaleFormatting:
 
     def test_explicit_marks_override_locale(self, table_check):
         df = pl.DataFrame({"n": [1234.5]})
-        table = TypTable(df)  # pyrefly: ignore [bad-argument-type]
+        table = TypTable(df)
         result = table.fmt_number(
             columns="n", locale="de-DE", sep_mark=",", dec_mark="."
         ).to_typst()
@@ -1062,7 +1042,6 @@ class TestLocaleFormatting:
 
     def test_use_seps_false_overrides_locale(self, table_check):
         df = pl.DataFrame({"n": [1234.5]})
-        # pyrefly: ignore [bad-argument-type]
         table = TypTable(df, locale="de-DE")
         result = table.fmt_number(columns="n", use_seps=False).to_typst()
 
@@ -1071,7 +1050,7 @@ class TestLocaleFormatting:
 
     def test_locale_min_sep_threshold(self, table_check):
         df = pl.DataFrame({"n": [1234, 12345]})
-        table = TypTable(df)  # pyrefly: ignore [bad-argument-type]
+        table = TypTable(df)
         result = table.fmt_number(columns="n", locale="es-ES", decimals=0).to_typst()
 
         assert "[1234]" in result
@@ -1080,7 +1059,7 @@ class TestLocaleFormatting:
 
     def test_explicit_min_sep_threshold_overrides_locale(self, table_check):
         df = pl.DataFrame({"n": [1234]})
-        table = TypTable(df)  # pyrefly: ignore [bad-argument-type]
+        table = TypTable(df)
         result = table.fmt_number(
             columns="n", locale="es-ES", decimals=0, min_sep_threshold=1
         ).to_typst()
@@ -1091,7 +1070,7 @@ class TestLocaleFormatting:
     @pytest.mark.parametrize("locale", ["en-IN", "hi-IN"])
     def test_indian_grouping(self, table_check, locale):
         df = pl.DataFrame({"n": [12345678, 12345678]})
-        table = TypTable(df)  # pyrefly: ignore [bad-argument-type]
+        table = TypTable(df)
         result = (
             table.fmt_number(columns="n", rows=[0], locale=locale, decimals=0)
             .fmt_integer(columns="n", rows=[1], locale=locale)
@@ -1103,7 +1082,7 @@ class TestLocaleFormatting:
 
     def test_integer_locale(self, table_check):
         df = pl.DataFrame({"n": [1234567]})
-        table = TypTable(df)  # pyrefly: ignore [bad-argument-type]
+        table = TypTable(df)
         result = table.fmt_integer(columns="n", locale="de-DE").to_typst()
 
         assert "[1.234.567]" in result
@@ -1115,7 +1094,7 @@ class TestLocaleFormatting:
     )
     def test_percentage_locale(self, table_check, locale, expected):
         df = pl.DataFrame({"n": [12.345]})
-        table = TypTable(df)  # pyrefly: ignore [bad-argument-type]
+        table = TypTable(df)
         result = table.fmt_percentage(columns="n", locale=locale).to_typst()
 
         assert expected in result
@@ -1123,7 +1102,7 @@ class TestLocaleFormatting:
 
     def test_percentage_explicit_affix_overrides_locale(self, table_check):
         df = pl.DataFrame({"n": [12.345]})
-        table = TypTable(df)  # pyrefly: ignore [bad-argument-type]
+        table = TypTable(df)
         result = table.fmt_percentage(
             columns="n", locale="de-DE", placement="left", incl_space=False
         ).to_typst()
@@ -1140,7 +1119,7 @@ class TestLocaleFormatting:
     )
     def test_currency_locale(self, table_check, locale, expected):
         df = pl.DataFrame({"n": [1234.5]})
-        table = TypTable(df)  # pyrefly: ignore [bad-argument-type]
+        table = TypTable(df)
         result = table.fmt_currency(columns="n", currency="USD", locale=locale).to_typst()
 
         assert expected in result
@@ -1148,7 +1127,7 @@ class TestLocaleFormatting:
 
     def test_currency_negative_and_accounting_locale(self, table_check):
         df = pl.DataFrame({"n": [-1234.5, -1234.5]})
-        table = TypTable(df)  # pyrefly: ignore [bad-argument-type]
+        table = TypTable(df)
         result = (
             table.fmt_currency(columns="n", currency="USD", locale="en-US", rows=[0])
             .fmt_currency(columns="n", currency="USD", locale="de-DE", rows=[1])
@@ -1161,7 +1140,7 @@ class TestLocaleFormatting:
 
     def test_currency_explicit_accounting_and_placement_override_locale(self, table_check):
         df = pl.DataFrame({"n": [-1234.5]})
-        table = TypTable(df)  # pyrefly: ignore [bad-argument-type]
+        table = TypTable(df)
         result = table.fmt_currency(
             columns="n",
             currency="USD",
@@ -1176,7 +1155,7 @@ class TestLocaleFormatting:
 
     def test_scientific_locale(self, table_check):
         df = pl.DataFrame({"n": [1234.5]})
-        table = TypTable(df)  # pyrefly: ignore [bad-argument-type]
+        table = TypTable(df)
         result = table.fmt_scientific(columns="n", decimals=2, locale="de-DE").to_typst()
 
         assert "1,23 · 10#super[3]" in result
@@ -1184,7 +1163,7 @@ class TestLocaleFormatting:
 
     def test_engineering_locale(self, table_check):
         df = pl.DataFrame({"n": [1234.5]})
-        table = TypTable(df)  # pyrefly: ignore [bad-argument-type]
+        table = TypTable(df)
         result = table.fmt_engineering(columns="n", decimals=2, locale="de-DE").to_typst()
 
         assert "1,23 · 10#super[3]" in result
@@ -1192,7 +1171,7 @@ class TestLocaleFormatting:
 
     def test_scientific_explicit_dec_mark_overrides_locale(self, table_check):
         df = pl.DataFrame({"n": [1234.5]})
-        table = TypTable(df)  # pyrefly: ignore [bad-argument-type]
+        table = TypTable(df)
         result = table.fmt_scientific(
             columns="n", decimals=2, locale="de-DE", dec_mark="."
         ).to_typst()
@@ -1202,7 +1181,7 @@ class TestLocaleFormatting:
 
     def test_scientific_drops_locale_decimal_mark(self, table_check):
         df = pl.DataFrame({"n": [1000.0]})
-        table = TypTable(df)  # pyrefly: ignore [bad-argument-type]
+        table = TypTable(df)
         result = table.fmt_scientific(
             columns="n", decimals=2, drop_trailing_zeros=True, locale="de-DE"
         ).to_typst()
@@ -1212,7 +1191,7 @@ class TestLocaleFormatting:
 
     def test_bytes_locale(self, table_check):
         df = pl.DataFrame({"n": [1500]})
-        table = TypTable(df)  # pyrefly: ignore [bad-argument-type]
+        table = TypTable(df)
         result = table.fmt_bytes(columns="n", locale="de-DE").to_typst()
 
         assert "[1,5 kB]" in result
@@ -1220,7 +1199,7 @@ class TestLocaleFormatting:
 
     def test_bytes_explicit_incl_space(self, table_check):
         df = pl.DataFrame({"n": [1500]})
-        table = TypTable(df)  # pyrefly: ignore [bad-argument-type]
+        table = TypTable(df)
         result = table.fmt_bytes(columns="n", locale="de-DE", incl_space=False).to_typst()
 
         assert "[1,5kB]" in result
@@ -1228,7 +1207,7 @@ class TestLocaleFormatting:
 
     def test_pandas_backend_locale(self, table_check):
         df = pl.DataFrame({"n": [1234.5]}).to_pandas()
-        table = TypTable(df)  # pyrefly: ignore [bad-argument-type]
+        table = TypTable(df)
         result = table.fmt_number(columns="n", locale="de-DE").to_typst()
 
         assert "[1.234,50]" in result
@@ -1236,7 +1215,7 @@ class TestLocaleFormatting:
 
     def test_invalid_per_call_locale_raises(self):
         df = pl.DataFrame({"n": [1234.5]})
-        table = TypTable(df)  # pyrefly: ignore [bad-argument-type]
+        table = TypTable(df)
 
         with pytest.raises(ValueError, match="'xx-YY' is not a recognised locale"):
             table.fmt_number(columns="n", locale="xx-YY")
@@ -1254,7 +1233,7 @@ class TestLocaleFormatting:
             }
         )
         table = (
-            TypTable(df, locale="de-DE")  # pyrefly: ignore [bad-argument-type]
+            TypTable(df, locale="de-DE")
             .fmt_currency(columns="revenue", currency="EUR")
             .fmt_percentage(columns="margin", decimals=1)
             .fmt_integer(columns="units", locale="en-IN")

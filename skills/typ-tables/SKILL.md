@@ -55,8 +55,9 @@ from typ_tables import Sides, TypTable, Typst, locators, style
 ```
 
 `TypTable` accepts eager DataFrame-like objects supported by Narwhals, such as
-Polars or pandas. Use `rowname_col=` for row labels. Use `groupname_col=` only
-when `rowname_col=` is also supplied.
+Polars or pandas. Use the public `DataFrameLike` protocol from `typ_tables` to
+type-hint helper functions that accept the same inputs. Use `rowname_col=` for
+row labels. Use `groupname_col=` only when `rowname_col=` is also supplied.
 
 ## Column And Row Selection
 

@@ -5,6 +5,23 @@ import typing as t
 from narwhals import DataFrame
 from narwhals.typing import IntoDataFrameT
 
+
+class DataFrameLike(t.Protocol):
+    """Minimal structural interface for eager DataFrames accepted by `TypTable`.
+
+    Polars, pandas, PyArrow, and Narwhals DataFrame objects satisfy this
+    protocol. Use it to annotate helper functions that accept the same inputs as
+    `TypTable`. Narwhals' `IntoDataFrame` protocol types methods like `join` and
+    `drop` as accepting arbitrary arguments, which strict type checkers reject
+    for concrete frames; `TypTable` only needs `columns` before normalizing the
+    input through Narwhals.
+    """
+
+    @property
+    def columns(self) -> t.Any:
+        """Return the DataFrame's column names."""
+
+
 Data = DataFrame[IntoDataFrameT]
 """Narwhals eager DataFrame used internally after input normalization."""
 

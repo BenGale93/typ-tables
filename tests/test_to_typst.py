@@ -16,7 +16,6 @@ class TestBasic:
         df = pl.DataFrame({})
 
         with pytest.raises(ValueError, match=r"Data must have at least one column."):
-            # pyrefly: ignore [bad-argument-type]
             TypTable(df)
 
     def test_to_typst_string_int_float(self, table_check) -> None:
@@ -28,7 +27,6 @@ class TestBasic:
             }
         )
 
-        # pyrefly: ignore [bad-argument-type]
         table = TypTable(df)
         result = table.to_typst()
 
@@ -60,7 +58,6 @@ class TestBasic:
             }
         )
 
-        # pyrefly: ignore [bad-argument-type]
         table = TypTable(df)
         result = table.to_typst()
 
@@ -73,7 +70,6 @@ class TestBasic:
     def test_to_typst_null_values_render_empty(self, table_check) -> None:
         df = pl.DataFrame({"a": [1, None, 3], "s": ["x", None, "z"]})
 
-        # pyrefly: ignore [bad-argument-type]
         table = TypTable(df)
         result = table.to_typst()
 
@@ -87,7 +83,6 @@ class TestBasic:
     def test_to_typst_null_in_unformatted_rows_render_empty(self, table_check) -> None:
         df = pl.DataFrame({"a": [1.0, None, 3.0]})
 
-        # pyrefly: ignore [bad-argument-type]
         table = TypTable(df).fmt_number(columns="a", rows=[0], decimals=1)
         result = table.to_typst()
 
@@ -107,7 +102,6 @@ class TestBasic:
             }
         )
 
-        # pyrefly: ignore [bad-argument-type]
         table = TypTable(df, rowname_col="string")
         result = table.to_typst()
 
@@ -136,7 +130,6 @@ class TestBasic:
             }
         )
 
-        # pyrefly: ignore [bad-argument-type]
         table = TypTable(df, rowname_col="string").tab_header(title="Title Here")
         result = table.to_typst()
 
@@ -155,7 +148,6 @@ class TestBasic:
             }
         )
 
-        # pyrefly: ignore [bad-argument-type]
         table = TypTable(df, rowname_col="string").tab_stubhead(label="Test")
         result = table.to_typst()
 
@@ -175,7 +167,6 @@ class TestBasic:
         )
 
         table = (
-            # pyrefly: ignore [bad-argument-type]
             TypTable(df)
             .tab_style(
                 cell=style.CellStyle(align="right", inset=style.Sides(bottom="20pt")),
@@ -374,7 +365,6 @@ class TestMoveColumns:
             }
         )
 
-        # pyrefly: ignore [bad-argument-type]
         table = TypTable(df, rowname_col="fruit", groupname_col="group").cols_move(
             "price", after="fruit"
         )
@@ -397,7 +387,6 @@ class TestMoveColumns:
             }
         )
 
-        # pyrefly: ignore [bad-argument-type]
         table = TypTable(df).cols_move(ncs.numeric(), after="string")
         result = table.to_typst()
 
@@ -560,7 +549,6 @@ class TestEdgeCases:
     def test_column_label_with_underscore(self, table_check):
         df = pl.DataFrame({"test_name": ["stuff", "more_stuff"]})
 
-        # pyrefly: ignore [bad-argument-type]
         table = TypTable(df)
 
         result = table.to_typst()
@@ -574,7 +562,6 @@ class TestEdgeCases:
     def test_body_cell_with_unmatched_sentinel_marker_is_escaped(self, table_check):
         df = pl.DataFrame({"value": ["x <typst> y"]})
 
-        # pyrefly: ignore [bad-argument-type]
         table = TypTable(df)
         result = table.to_typst()
 
@@ -587,7 +574,6 @@ class TestEdgeCases:
     def test_pattern_using_placeholder_twice_renders_both_values(self, table_check):
         df = pl.DataFrame({"value": [1.5]})
 
-        # pyrefly: ignore [bad-argument-type]
         table = TypTable(df).fmt_number(columns="value", pattern="{x} and {x}")
         result = table.to_typst()
 
