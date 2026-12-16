@@ -1040,6 +1040,15 @@ class TestLocaleFormatting:
         assert "[1,234.50]" in result
         assert len(table_check(result)) == 0
 
+    def test_use_seps_false_overrides_locale(self, table_check):
+        df = pl.DataFrame({"n": [1234.5]})
+        # pyrefly: ignore [bad-argument-type]
+        table = TypTable(df, locale="de-DE")
+        result = table.fmt_number(columns="n", use_seps=False).to_typst()
+
+        assert "[1234,50]" in result
+        assert len(table_check(result)) == 0
+
     def test_locale_min_sep_threshold(self, table_check):
         df = pl.DataFrame({"n": [1234, 12345]})
         table = TypTable(df)  # pyrefly: ignore [bad-argument-type]
@@ -1059,16 +1068,17 @@ class TestLocaleFormatting:
         assert "[1.234]" in result
         assert len(table_check(result)) == 0
 
-    def test_indian_grouping(self, table_check):
-        df = pl.DataFrame({"n": [12345678]})
+    @pytest.mark.parametrize("locale", ["en-IN", "hi-IN"])
+    def test_indian_grouping(self, table_check, locale):
+        df = pl.DataFrame({"n": [12345678, 12345678]})
         table = TypTable(df)  # pyrefly: ignore [bad-argument-type]
         result = (
-            table.fmt_number(columns="n", locale="en-IN", decimals=0)
-            .fmt_integer(columns="n", locale="en-IN")
+            table.fmt_number(columns="n", rows=[0], locale=locale, decimals=0)
+            .fmt_integer(columns="n", rows=[1], locale=locale)
             .to_typst()
         )
 
-        assert "[1,23,45,678]" in result
+        assert result.count("[1,23,45,678]") == 2
         assert len(table_check(result)) == 0
 
     def test_integer_locale(self, table_check):
@@ -1200,3 +1210,29 @@ class TestLocaleFormatting:
 
         with pytest.raises(ValueError, match="'xx-YY' is not a recognised locale"):
             table.fmt_number(columns="n", locale="xx-YY")
+
+    def test_locale_formatting_snapshot(self, table_check):
+        df = pl.DataFrame(
+            {
+                "item": ["Widget", "Gadget"],
+                "revenue": [-1234.5, 9876.5],
+                "margin": [0.1234, 0.5],
+                "units": [1234567, 987654],
+                "sci": [1234.5, 0.00123],
+                "eng": [1234.5, 0.00123],
+                "storage": [1500, 2500000],
+            }
+        )
+        table = (
+            TypTable(df, locale="de-DE")  # pyrefly: ignore [bad-argument-type]
+            .fmt_currency(columns="revenue", currency="EUR")
+            .fmt_percentage(columns="margin", decimals=1)
+            .fmt_integer(columns="units", locale="en-IN")
+            .fmt_scientific(columns="sci", decimals=2)
+            .fmt_engineering(columns="eng", decimals=2)
+            .fmt_bytes(columns="storage")
+        )
+        result = table.to_typst()
+
+        assert result == external("uuid:locale-formatting.typ")
+        assert len(table_check(result)) == 0
