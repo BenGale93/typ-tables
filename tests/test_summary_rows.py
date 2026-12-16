@@ -5,6 +5,7 @@ import pandas as pd
 import polars as pl
 import pytest
 from inline_snapshot import external
+from narwhals import selectors as ncs
 
 from typ_tables import TypTable, _locators, _summary, locators, style
 from typ_tables._stub import GroupRowInfo
@@ -168,6 +169,20 @@ class TestGrandSummaryRows:
         assert pandas_result == polars_result
 
         warnings = table_check(pandas_result)
+
+        assert len(warnings) == 0
+
+    def test_summary_expression_with_selector_ignores_row_index(self, table_check, summary_data):
+        table = TypTable(summary_data).grand_summary_rows(
+            fns={"Numeric totals": ncs.numeric().sum()}
+        )
+        result = table.to_typst()
+
+        assert "[45]" in result
+        assert "[3500.0]" in result
+        assert "__row_index" not in result
+
+        warnings = table_check(result)
 
         assert len(warnings) == 0
 

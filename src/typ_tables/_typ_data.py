@@ -412,8 +412,12 @@ class TypData:
         subset: ttypes.Data[IntoDataFrame],
         expr: nw.Expr,
     ) -> dict[str, object]:
-        """Evaluate one aggregate expression and format its values."""
-        result = subset.select(expr)
+        """Evaluate one aggregate expression and format its values.
+
+        The internal row-index column is excluded so expressions using Narwhals
+        selectors resolve against source columns only.
+        """
+        result = subset.drop(ROW_INDEX).select(expr)
         if len(result) != 1:
             msg = "Summary expressions must aggregate to a single row."
             raise ValueError(msg)

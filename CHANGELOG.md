@@ -28,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   type-preserving group matching. Previously non-string keys could raise a
   `KeyError` and rows with a missing group key were dropped from the rendered
   body. Missing group labels now render consistently as `—` across backends.
+* Summary expressions using Narwhals column selectors (for example
+  `selectors.numeric().sum()`) now resolve against source columns only and no
+  longer include the internal row-index column.
 
 ## 0.4.0 - 2026-10-17
 
