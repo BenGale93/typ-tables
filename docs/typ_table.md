@@ -110,7 +110,21 @@ typst = (
 
 Without a locale, formatting keeps the existing defaults exactly and the host
 OS locale is never read. Passing `locale=None` to `tab_options()` preserves the
-current table locale.
+current table locale, and omitting `column_labels_hidden` preserves its current
+setting.
+
+### Digit grouping thresholds
+
+`min_sep_threshold=` delays digit grouping until the integer part has at least
+`min_sep_threshold + 3` digits. The default is `1`, or the active locale's
+minimum grouping digits when a locale is configured, and an explicit value
+overrides the locale:
+
+```python
+TypTable(df).fmt_number(columns="n", min_sep_threshold=2)
+# 1234 -> 1234
+# 12345 -> 12,345
+```
 
 ## Modifying Columns
 

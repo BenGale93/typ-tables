@@ -89,7 +89,9 @@ Prefer the specialized `fmt_*` method for the data type:
 - Numeric formatters with digit grouping accept `min_sep_threshold=` to delay
   grouping until the integer part has at least `min_sep_threshold + 3` digits
   (default `1`, so grouping starts at `1,000`; with a locale, defaults to the
-  locale's minimum grouping digits unless overridden).
+  locale's minimum grouping digits unless overridden). For example,
+  `min_sep_threshold=2` leaves `1234` ungrouped and formats `12345` as
+  `12,345`; `min_sep_threshold=3` groups from `123456`.
 - `fmt_number()`, `fmt_integer()`, `fmt_percentage()`, `fmt_scientific()`,
   `fmt_engineering()`, `fmt_currency()`, and `fmt_bytes()` accept `locale=` for
   a per-call locale override.

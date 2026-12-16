@@ -565,7 +565,10 @@ class TypTable:
             use_seps: Whether to include thousands separators.
             min_sep_threshold: Number of integer digits required beyond the final
                 three before separators are inserted. Defaults to the active locale's
-                minimum grouping digits, or `1` without a locale.
+                minimum grouping digits, or `1` without a locale. For example, with
+                the default grouping mark, `1234` formats as `1,234` with `1` but as
+                `1234` with `2`, and `12345` formats as `12,345` with `2` but as
+                `12345` with `3`.
             accounting: Whether to use accounting-style negatives.
             scale_by: Multiplicative scaling factor before formatting.
             compact: Whether to compact large numbers (for example, `1K`).
@@ -629,7 +632,10 @@ class TypTable:
             use_seps: Whether to include thousands separators.
             min_sep_threshold: Number of integer digits required beyond the final
                 three before separators are inserted. Defaults to the active locale's
-                minimum grouping digits, or `1` without a locale.
+                minimum grouping digits, or `1` without a locale. For example, with
+                the default grouping mark, `1234` formats as `1,234` with `1` but as
+                `1234` with `2`, and `12345` formats as `12,345` with `2` but as
+                `12345` with `3`.
             accounting: Whether to use accounting-style negatives.
             scale_by: Multiplicative scaling factor before formatting.
             compact: Whether to compact large numbers (for example, `1K`).
@@ -695,7 +701,10 @@ class TypTable:
             use_seps: Whether to include thousands separators.
             min_sep_threshold: Number of integer digits required beyond the final
                 three before separators are inserted. Defaults to the active locale's
-                minimum grouping digits, or `1` without a locale.
+                minimum grouping digits, or `1` without a locale. For example, with
+                the default grouping mark, `1234` formats as `1,234` with `1` but as
+                `1234` with `2`, and `12345` formats as `12,345` with `2` but as
+                `12345` with `3`.
             accounting: Whether to use accounting-style negatives.
             pattern: Output pattern containing `{x}` placeholder.
             sep_mark: Thousands separator character. Defaults to the locale's group
@@ -912,7 +921,10 @@ class TypTable:
             use_seps: Whether to include thousands separators.
             min_sep_threshold: Number of integer digits required beyond the final
                 three before separators are inserted. Defaults to the active locale's
-                minimum grouping digits, or `1` without a locale.
+                minimum grouping digits, or `1` without a locale. For example, with
+                the default grouping mark, `1234` formats as `1,234` with `1` but as
+                `1234` with `2`, and `12345` formats as `12,345` with `2` but as
+                `12345` with `3`.
             accounting: Whether to use accounting style, which wraps negative
                 numbers in parentheses instead of using a minus sign. Defaults to
                 the locale's accounting convention, or `False` without a locale.
@@ -1198,7 +1210,10 @@ class TypTable:
                 The type of digit group separator is set by `sep_mark`.
             min_sep_threshold: Number of integer digits required beyond the final
                 three before separators are inserted. Defaults to the active locale's
-                minimum grouping digits, or `1` without a locale.
+                minimum grouping digits, or `1` without a locale. For example, with
+                the default grouping mark, `1234` formats as `1,234` with `1` but as
+                `1234` with `2`, and `12345` formats as `12,345` with `2` but as
+                `12345` with `3`.
             pattern: A formatting pattern that allows for decoration of the formatted value.
                 The formatted value is represented by the `{x}` (which can be used multiple
                 times, if needed) and all other characters will be interpreted as string literals.
