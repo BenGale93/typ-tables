@@ -8,6 +8,9 @@ from narwhals.typing import IntoDataFrameT
 Data = DataFrame[IntoDataFrameT]
 """Narwhals eager DataFrame used internally after input normalization."""
 
+GroupKey = t.Hashable
+"""A hashable row-group key value."""
+
 Alignment = t.Literal["start", "end", "left", "center", "right", "top", "horizon", "bottom"]
 """Typst alignment keyword for table cell content."""
 Auto = t.Literal["auto"]

@@ -7,7 +7,7 @@ import narwhals as nw
 from narwhals.typing import IntoDataFrame
 
 from typ_tables import locators, ttypes
-from typ_tables._constants import ROW_INDEX
+from typ_tables._constants import ROW_INDEX, SUMMARY_STUB
 from typ_tables._escape import Typst
 from typ_tables._formats import (
     Bytes,
@@ -27,8 +27,11 @@ from typ_tables._formats import (
 )
 from typ_tables._gutter import GutterContainer
 from typ_tables._location import ColumnSelector, RowSelector, resolve_columns
+from typ_tables._locators import SummaryRowSelector
 from typ_tables._rendering import Table
 from typ_tables._spanners import Spanner
+from typ_tables._stub import normalize_group_selector
+from typ_tables._summary import SummarySpec, validate_side
 from typ_tables._typ_data import Heading, TypData
 from typ_tables._utils import OrderedSet
 from typ_tables.style import CellStyle, Sides, TextStyle
@@ -44,6 +47,7 @@ def _create_table_string(original_data: ttypes.Data[IntoDataFrame], typ: TypData
     Returns:
         A complete Typst table string, optionally wrapped in `#figure`.
     """
+    typ.ensure_summary_stub()
     data = typ.format_df(original_data).drop(ROW_INDEX)
     typ.stub.update_group_row_labels(data, typ.boxhead)
 
@@ -204,6 +208,118 @@ class TypTable:
         self._typ_data.footer_notes.append(note)
         return self
 
+    @staticmethod
+    def _make_summary_spec(
+        fns: dict[str, nw.Expr],
+        side: str,
+        missing_text: str,
+        groups: tuple[ttypes.GroupKey, ...] | None = None,
+    ) -> SummarySpec:
+        """Validate shared summary arguments and build a summary spec."""
+        if not fns:
+            msg = "fns must contain at least one summary row."
+            raise ValueError(msg)
+        return SummarySpec(
+            fns=dict(fns),
+            side=validate_side(side),
+            missing_text=missing_text,
+            groups=groups,
+        )
+
+    def summary_rows(
+        self,
+        *,
+        fns: dict[str, nw.Expr],
+        groups: ttypes.GroupKey | t.Sequence[ttypes.GroupKey] | None = None,
+        side: t.Literal["bottom", "top"] = "bottom",
+        missing_text: str = "—",
+    ) -> t.Self:
+        """Add per-group summary rows to the table.
+
+        Each entry in `fns` creates one summary row per targeted row group.
+        Aggregates are computed from the source data with Narwhals expressions
+        before formatting, and values are then formatted with the table's
+        column formatters for matching columns. Formatter row selectors are
+        ignored for summary rows. Multiple calls place top rows before bottom
+        rows within each side.
+
+        Args:
+            fns: Mapping from summary row labels to Narwhals aggregate
+                expressions. Expressions must reduce each group to one row
+                and produce source column names. Values may be of any type
+                supported by the formatters; unsupported aggregate operations
+                raise the backend's error.
+            groups: Optional group key or sequence of group keys to summarise.
+                Keys are matched using their original values, so integers,
+                dates, and strings remain distinct. `None` summarises every
+                group; pass `[None]` to target a missing group key. Unknown
+                keys are ignored. Strings and bytes are treated as scalar keys
+                rather than sequences. Tuple-valued keys must be wrapped in a
+                list to select a single key, for example
+                `groups=[("North", 2024)]`; a bare tuple such as
+                `groups=("North", 2024)` selects two separate keys.
+            side: Place summary rows at the `"bottom"` or `"top"` of each
+                group.
+            missing_text: Text rendered in columns not produced by an
+                expression or whose aggregate value is missing (`None`, NaN,
+                NaT, or `pd.NA`). It is used before table formatters and
+                takes precedence over `sub_missing()` for summary rows.
+
+        Raises:
+            ValueError: If `fns` is empty, no row groups are configured, or
+                `side` is invalid.
+
+        Returns:
+            The current table instance for chaining.
+        """
+        spec = self._make_summary_spec(fns, side, missing_text, normalize_group_selector(groups))
+        if not self._typ_data.stub.group_rows:
+            msg = "summary_rows() requires row groups. Set groupname_col when creating TypTable."
+            raise ValueError(msg)
+        self._typ_data.summary_rows.append(spec)
+        return self
+
+    def grand_summary_rows(
+        self,
+        *,
+        fns: dict[str, nw.Expr],
+        side: t.Literal["bottom", "top"] = "bottom",
+        missing_text: str = "—",
+    ) -> t.Self:
+        """Add grand summary rows computed over the whole table.
+
+        Each entry in `fns` creates one summary row. Aggregates are computed
+        from all source rows with Narwhals expressions before formatting, and
+        values are formatted with the table's column formatters for matching
+        columns. Formatter row selectors are ignored for summary rows.
+        Multiple calls place top rows before bottom rows within each side. When
+        the table has no visible stub column, an unlabelled stub column is
+        added so summary labels align before the data columns.
+
+        Args:
+            fns: Mapping from summary row labels to Narwhals aggregate
+                expressions. Expressions must reduce the table to one row and
+                produce source column names. Values may be of any type
+                supported by the formatters; unsupported aggregate operations
+                raise the backend's error.
+            side: Place grand summary rows at the `"bottom"` or `"top"` of
+                the table.
+            missing_text: Text rendered in columns not produced by an
+                expression or whose aggregate value is missing (`None`, NaN,
+                NaT, or `pd.NA`). It is used before table formatters and
+                takes precedence over `sub_missing()` for summary rows.
+
+        Raises:
+            ValueError: If `fns` is empty or `side` is invalid.
+
+        Returns:
+            The current table instance for chaining.
+        """
+        spec = self._make_summary_spec(fns, side, missing_text)
+        self._typ_data.grand_summary_rows.append(spec)
+        self._typ_data.ensure_summary_stub()
+        return self
+
     def tab_style(
         self, locator: locators.Loc, text: TextStyle | None = None, cell: CellStyle | None = None
     ) -> t.Self:
@@ -213,7 +329,9 @@ class TypTable:
         cell style, or both. Use `LocHeader` for the title/subtitle region,
         `LocColumnLabels` for column names, `LocStub` for row labels,
         `LocStubhead` for the top-left stub label, `LocBody` for data cells,
-        and `LocRowGroup` for row-group labels.
+        `LocRowGroup` for row-group labels, `LocSummary`/`LocSummaryStub` for
+        group summary rows, `LocGrandSummary`/`LocGrandSummaryStub` for grand
+        summary rows, and `LocFooter` for footer notes.
 
         Args:
             locator: Target region selector (for example `locators.LocHeader`).
@@ -1142,7 +1260,7 @@ class TypTable:
         Returns:
             The current table instance for chaining.
         """
-        all_columns = [col.var for col in self._typ_data.boxhead]
+        all_columns = [col.var for col in self._typ_data.boxhead if col.var != SUMMARY_STUB]
         column_data = self._df.select(all_columns)
 
         columns_to_move = resolve_columns(column_data, columns)
@@ -1165,6 +1283,8 @@ class TypTable:
             *columns_to_move,
             *other_columns[indx + 1 :],
         ]
+        if any(col.var == SUMMARY_STUB for col in self._typ_data.boxhead):
+            final_vars.insert(0, SUMMARY_STUB)
 
         self._typ_data.boxhead = self._typ_data.boxhead.reorder(final_vars)
 
@@ -1275,6 +1395,7 @@ class TypTable:
 __all__ = [
     "ColumnSelector",
     "RowSelector",
+    "SummaryRowSelector",
     "TypTable",
     "Typst",
 ]

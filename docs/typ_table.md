@@ -46,6 +46,10 @@ typst = (
 
 ::: typ_tables.TypTable.tab_footer
 
+::: typ_tables.TypTable.summary_rows
+
+::: typ_tables.TypTable.grand_summary_rows
+
 ## Styling the Table
 
 ::: typ_tables.TypTable.tab_style

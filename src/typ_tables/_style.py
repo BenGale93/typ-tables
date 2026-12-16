@@ -412,6 +412,28 @@ class DefaultStyles:
     row_group: StyleHolder = field(
         default_factory=lambda: StyleHolder(cell=CellStyleForCell(stroke=Sides(bottom="1pt")))
     )
+    summary_cell: StyleHolder = field(
+        default_factory=lambda: StyleHolder(
+            cell=CellStyleForCell(stroke=Sides(top="0.6pt", bottom="0.6pt"))
+        )
+    )
+    summary_stub: StyleHolder = field(
+        default_factory=lambda: StyleHolder(
+            text=TextStyleForCell(weight="bold"),
+            cell=CellStyleForCell(stroke=Sides(top="0.6pt", bottom="0.6pt", right="1pt")),
+        )
+    )
+    grand_summary_cell: StyleHolder = field(
+        default_factory=lambda: StyleHolder(
+            cell=CellStyleForCell(stroke=Sides(top="1.2pt", bottom="1.2pt"))
+        )
+    )
+    grand_summary_stub: StyleHolder = field(
+        default_factory=lambda: StyleHolder(
+            text=TextStyleForCell(weight="bold"),
+            cell=CellStyleForCell(stroke=Sides(top="1.2pt", bottom="1.2pt", right="1pt")),
+        )
+    )
     footer_cell: StyleHolder = field(
         default_factory=lambda: StyleHolder(
             cell=CellStyleForCell(stroke=Sides(top="1.2pt", bottom="1.2pt"))

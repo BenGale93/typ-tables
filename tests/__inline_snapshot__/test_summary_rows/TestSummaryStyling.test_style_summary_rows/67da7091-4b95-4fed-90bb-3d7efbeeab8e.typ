@@ -1,0 +1,15 @@
+#table(
+  columns: 4,
+  stroke: none,
+  align: (auto, auto, auto, auto),
+  table.header[#table.cell(stroke: (bottom: 1.2pt))[]][#table.cell(stroke: (bottom: 1.2pt))[units]][#table.cell(stroke: (bottom: 1.2pt))[revenue]][#table.cell(stroke: (bottom: 1.2pt))[stock]],
+  [#table.cell(colspan: 4, stroke: (bottom: 1pt))[Computing]],
+  [#table.cell(stroke: (right: 1pt, bottom: 0.6pt))[Laptop]], [#table.cell(stroke: (bottom: 0.6pt))[12]], [#table.cell(stroke: (bottom: 0.6pt))[1200.0]], [#table.cell(stroke: (bottom: 0.6pt))[True]],
+  [#table.cell(stroke: (right: 1pt, bottom: 0.6pt))[Monitor]], [#table.cell(stroke: (bottom: 0.6pt))[8]], [#table.cell(stroke: (bottom: 0.6pt))[950.0]], [#table.cell(stroke: (bottom: 0.6pt))[False]],
+  [#table.cell(inset: 2pt, stroke: (top: 0.6pt, right: 1pt, bottom: 0.6pt))[#text(weight: "bold")[Total]]], [#table.cell(fill: red, stroke: (top: 0.6pt, bottom: 0.6pt))[#text(size: 10pt)[20]]], [#table.cell(stroke: (top: 0.6pt, bottom: 0.6pt))[#text(size: 10pt)[2150.0]]], [#table.cell(stroke: (top: 0.6pt, bottom: 0.6pt))[#text(size: 10pt)[—]]],
+  [#table.cell(colspan: 4, stroke: (bottom: 1pt))[Office]],
+  [#table.cell(stroke: (right: 1pt, bottom: 0.6pt))[Chair]], [#table.cell(stroke: (bottom: 0.6pt))[20]], [#table.cell(stroke: (bottom: 0.6pt))[600.0]], [#table.cell(stroke: (bottom: 0.6pt))[True]],
+  [#table.cell(stroke: (right: 1pt, bottom: 0.6pt))[Desk]], [#table.cell(stroke: (bottom: 0.6pt))[5]], [#table.cell(stroke: (bottom: 0.6pt))[750.0]], [#table.cell(stroke: (bottom: 0.6pt))[True]],
+  [#table.cell(inset: 2pt, stroke: (top: 0.6pt, right: 1pt, bottom: 0.6pt))[#text(weight: "bold", fill: blue)[Total]]], [#table.cell(inset: 4pt, stroke: (top: 0.6pt, bottom: 0.6pt))[#text(size: 10pt)[25]]], [#table.cell(inset: 4pt, stroke: (top: 0.6pt, bottom: 0.6pt))[#text(size: 10pt)[1350.0]]], [#table.cell(inset: 4pt, stroke: (top: 0.6pt, bottom: 0.6pt))[#text(size: 10pt)[—]]],
+  [#table.cell(inset: 1pt, stroke: (top: 1.2pt, right: 1pt, bottom: 1.2pt))[#text(weight: "bold", fill: green)[Grand]]], [#table.cell(inset: 3pt, stroke: (top: 1.2pt, bottom: 1.2pt))[45]], [#table.cell(inset: 3pt, align: right, stroke: (top: 1.2pt, bottom: 1.2pt))[3500.0]], [#table.cell(inset: 3pt, stroke: (top: 1.2pt, bottom: 1.2pt))[—]],
+)

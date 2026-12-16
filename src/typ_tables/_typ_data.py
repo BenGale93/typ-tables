@@ -2,21 +2,35 @@
 
 import typing as t
 import warnings
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cached_property
 
+import narwhals as nw
 from narwhals.typing import IntoDataFrame, IntoDataFrameT
 
 from typ_tables import _locators, ttypes
 from typ_tables._boxhead import Boxhead, ColInfo
+from typ_tables._constants import ROW_INDEX, SUMMARY_STUB
 from typ_tables._escape import Typst, escape_value
 from typ_tables._formats import Formatter
 from typ_tables._gutter import Gutters
+from typ_tables._location import resolve_columns
 from typ_tables._rendering import Cell, Content, Figure, Header, Renderable
 from typ_tables._rendering.table import Footer
 from typ_tables._spanners import Spanners
-from typ_tables._stub import Stub
+from typ_tables._stub import Stub, normalize_group_selector
 from typ_tables._style import DefaultStyles, Sides, StyleHolder
+from typ_tables._summary import SummaryRow, SummarySpec, is_missing_value
+
+
+@dataclass
+class SummaryStyleIndex:
+    """Resolved summary cell and stub styles keyed by row identity."""
+
+    body: dict[tuple[str, ttypes.GroupKey | None, int, str], StyleHolder] = field(
+        default_factory=dict
+    )
+    stub: dict[tuple[str, ttypes.GroupKey | None, int], StyleHolder] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -127,6 +141,8 @@ class TypData:
     stroke: str | None = "none"
     gutters: Gutters = field(default_factory=Gutters)
     tab_options: TabOptions = field(default_factory=TabOptions)
+    summary_rows: list[SummarySpec] = field(default_factory=list)
+    grand_summary_rows: list[SummarySpec] = field(default_factory=list)
 
     @classmethod
     def from_data(
@@ -354,6 +370,222 @@ class TypData:
 
         return spanner_styles
 
+    def ensure_summary_stub(self) -> None:
+        """Add a synthetic stub column when grand summaries exist without a visible stub."""
+        if any(col.col_type == "stub" for col in self.boxhead):
+            return
+        if self.grand_summary_rows and not any(col.var == SUMMARY_STUB for col in self.boxhead):
+            self.boxhead.insert(0, ColInfo(var=SUMMARY_STUB, col_type="stub"))
+
+    def format_summary_values(
+        self, original_data: ttypes.Data[IntoDataFrame], values: dict[str, object]
+    ) -> dict[str, object]:
+        """Apply column formatters to summary row values.
+
+        Formatters are applied in registration order to matching columns. They
+        receive a single synthetic row containing all summary columns, so row
+        selectors are ignored because summary rows are not source rows.
+
+        Args:
+            original_data: Unformatted source data used for backend selection.
+            values: Raw aggregate values keyed by source column name.
+
+        Returns:
+            Formatted summary values keyed by source column name.
+        """
+        if not values:
+            return {}
+        frame = nw.from_dict(
+            {ROW_INDEX: [0], **{col: [value] for col, value in values.items()}},
+            backend=original_data.implementation,
+        )
+        for formatter in [*self.formats, *self.substitute]:
+            cols = [col for col in formatter.cols if col in values]
+            if not cols:
+                continue
+            frame = formatter.func.fmt(frame, cols, [0])
+        return {col: frame[col].item() for col in values}
+
+    def _evaluate_summary(
+        self,
+        original_data: ttypes.Data[IntoDataFrame],
+        subset: ttypes.Data[IntoDataFrame],
+        expr: nw.Expr,
+    ) -> dict[str, object]:
+        """Evaluate one aggregate expression and format its values.
+
+        The internal row-index column is excluded so expressions using Narwhals
+        selectors resolve against source columns only.
+        """
+        result = subset.drop(ROW_INDEX).select(expr)
+        if len(result) != 1:
+            msg = "Summary expressions must aggregate to a single row."
+            raise ValueError(msg)
+        source_columns = {col for col in original_data.columns if col != ROW_INDEX}
+        values: dict[str, object] = {}
+        for col in result.columns:
+            if col not in source_columns:
+                msg = (
+                    f"Summary expression produced unknown column {col!r}; "
+                    "use source column names in summary expressions."
+                )
+                raise ValueError(msg)
+            value = result[col].item()
+            if not is_missing_value(value):
+                values[col] = value
+        return self.format_summary_values(original_data, values)
+
+    @staticmethod
+    def _order_and_number_rows(rows: list[SummaryRow]) -> list[SummaryRow]:
+        """Order top rows before bottom rows and assign positions."""
+        ordered = [row for row in rows if row.side == "top"] + [
+            row for row in rows if row.side == "bottom"
+        ]
+        return [replace(row, position=position) for position, row in enumerate(ordered)]
+
+    def _resolve_group_summaries(
+        self, original_data: ttypes.Data[IntoDataFrame]
+    ) -> dict[ttypes.GroupKey, list[SummaryRow]]:
+        """Compute summary rows for each targeted row group."""
+        if not self.summary_rows or not self.stub.group_rows:
+            return {}
+        summaries: dict[ttypes.GroupKey, list[SummaryRow]] = {}
+        for group in self.stub.group_rows:
+            subset = original_data.filter(nw.col(ROW_INDEX).is_in(group.indices))
+            rows: list[SummaryRow] = []
+            for spec in self.summary_rows:
+                if spec.groups is not None and group.group_id not in spec.groups:
+                    continue
+                for label, expr in spec.fns.items():
+                    values = self._evaluate_summary(original_data, subset, expr)
+                    rows.append(
+                        SummaryRow(
+                            kind="group",
+                            label=label,
+                            values=values,
+                            missing_text=spec.missing_text,
+                            side=spec.side,
+                            group_id=group.group_id,
+                        )
+                    )
+            ordered = self._order_and_number_rows(rows)
+            if ordered:
+                summaries[group.group_id] = ordered
+        return summaries
+
+    def _resolve_grand_summaries(
+        self, original_data: ttypes.Data[IntoDataFrame]
+    ) -> list[SummaryRow]:
+        """Compute grand summary rows for the whole table."""
+        rows: list[SummaryRow] = []
+        for spec in self.grand_summary_rows:
+            for label, expr in spec.fns.items():
+                values = self._evaluate_summary(original_data, original_data, expr)
+                rows.append(
+                    SummaryRow(
+                        kind="grand",
+                        label=label,
+                        values=values,
+                        missing_text=spec.missing_text,
+                        side=spec.side,
+                    )
+                )
+        return self._order_and_number_rows(rows)
+
+    @staticmethod
+    def _select_group_summary_rows(
+        groups: ttypes.GroupKey | t.Sequence[ttypes.GroupKey] | None,
+        rows_selector: _locators.SummaryRowSelector,
+        group_summaries: dict[ttypes.GroupKey, list[SummaryRow]],
+    ) -> list[SummaryRow]:
+        """Resolve group and row selectors to group summary rows."""
+        selected_groups = normalize_group_selector(groups)
+        target_groups = list(group_summaries) if selected_groups is None else list(selected_groups)
+        selected: list[SummaryRow] = []
+        for group_id in target_groups:
+            group_rows = group_summaries.get(group_id, [])
+            if not group_rows:
+                continue
+            labels = [row.label for row in group_rows]
+            positions = _locators.resolve_summary_row_positions(rows_selector, labels)
+            selected.extend(group_rows[position] for position in positions)
+        return selected
+
+    @staticmethod
+    def _select_grand_summary_rows(
+        rows_selector: _locators.SummaryRowSelector,
+        grand_summaries: list[SummaryRow],
+    ) -> list[SummaryRow]:
+        """Resolve a row selector to grand summary rows."""
+        labels = [row.label for row in grand_summaries]
+        positions = _locators.resolve_summary_row_positions(rows_selector, labels)
+        return [grand_summaries[position] for position in positions]
+
+    @staticmethod
+    def _index_summary_body_style(
+        index: SummaryStyleIndex,
+        target_rows: list[SummaryRow],
+        cols: list[str],
+        style_info: _locators.StyledLocSummary | _locators.StyledLocGrandSummary,
+    ) -> None:
+        """Merge one summary body style rule into the style index."""
+        for row in target_rows:
+            for col in cols:
+                key = (row.kind, row.group_id, row.position, col)
+                index.body[key] = index.body.get(key, StyleHolder()) | style_info.style
+
+    @staticmethod
+    def _index_summary_stub_style(
+        index: SummaryStyleIndex,
+        target_rows: list[SummaryRow],
+        style_info: _locators.StyledLocSummaryStub | _locators.StyledLocGrandSummaryStub,
+    ) -> None:
+        """Merge one summary stub style rule into the style index."""
+        for row in target_rows:
+            key = (row.kind, row.group_id, row.position)
+            index.stub[key] = index.stub.get(key, StyleHolder()) | style_info.style
+
+    def _build_summary_style_index(
+        self,
+        original_data: ttypes.Data[IntoDataFrame],
+        group_summaries: dict[ttypes.GroupKey, list[SummaryRow]],
+        grand_summaries: list[SummaryRow],
+    ) -> SummaryStyleIndex:
+        """Resolve summary style locators into cell and stub style indexes."""
+        index = SummaryStyleIndex()
+        for style_info in self.styles:
+            if isinstance(style_info, _locators.StyledLocSummary):
+                target_rows = self._select_group_summary_rows(
+                    style_info.groups, style_info.rows, group_summaries
+                )
+                cols = resolve_columns(original_data, style_info.columns)
+                self._index_summary_body_style(index, target_rows, cols, style_info)
+            elif isinstance(style_info, _locators.StyledLocSummaryStub):
+                target_rows = self._select_group_summary_rows(
+                    style_info.groups, style_info.rows, group_summaries
+                )
+                self._index_summary_stub_style(index, target_rows, style_info)
+            elif isinstance(style_info, _locators.StyledLocGrandSummary):
+                target_rows = self._select_grand_summary_rows(style_info.rows, grand_summaries)
+                cols = resolve_columns(original_data, style_info.columns)
+                self._index_summary_body_style(index, target_rows, cols, style_info)
+            elif isinstance(style_info, _locators.StyledLocGrandSummaryStub):
+                target_rows = self._select_grand_summary_rows(style_info.rows, grand_summaries)
+                self._index_summary_stub_style(index, target_rows, style_info)
+        return index
+
+    def _summary_rows_for_side(
+        self,
+        rows: list[SummaryRow],
+        side: str,
+        columns: list[ColInfo],
+        style_index: SummaryStyleIndex,
+    ) -> list[list[Cell]]:
+        """Render summary rows matching `side`."""
+        return [
+            self._get_summary_row(row, columns, style_index) for row in rows if row.side == side
+        ]
+
     def body(
         self, data: ttypes.Data[IntoDataFrame], original_data: ttypes.Data[IntoDataFrame]
     ) -> list[list[Cell]]:
@@ -370,16 +602,41 @@ class TypData:
         n_cols = len(columns)
         cell_styles = self._build_cell_style_index(original_data, columns)
         row_group_styles = self._build_row_group_styles(original_data)
+        group_summaries = self._resolve_group_summaries(original_data)
+        grand_summaries = self._resolve_grand_summaries(original_data)
+        summary_style_index = self._build_summary_style_index(
+            original_data, group_summaries, grand_summaries
+        )
 
-        body_cells = []
+        body_cells = self._summary_rows_for_side(
+            grand_summaries, "top", columns, summary_style_index
+        )
+
         prev_group_info = None
         ordered_index = self.stub.group_indices_map()
-        for i, group_info in ordered_index:
+        for index, (i, group_info) in enumerate(ordered_index):
             if group_info is not None and group_info is not prev_group_info:
                 body_cells.append(self._get_group_row(group_info, n_cols, row_group_styles))
                 prev_group_info = group_info
+                group_rows = group_summaries.get(group_info.group_id, [])
+                body_cells.extend(
+                    self._summary_rows_for_side(group_rows, "top", columns, summary_style_index)
+                )
 
             body_cells.append(self._get_data_row(data, i, columns, cell_styles))
+
+            is_last_in_group = (
+                index == len(ordered_index) - 1 or ordered_index[index + 1][1] is not group_info
+            )
+            if group_info is not None and is_last_in_group:
+                group_rows = group_summaries.get(group_info.group_id, [])
+                body_cells.extend(
+                    self._summary_rows_for_side(group_rows, "bottom", columns, summary_style_index)
+                )
+
+        body_cells.extend(
+            self._summary_rows_for_side(grand_summaries, "bottom", columns, summary_style_index)
+        )
 
         return body_cells
 
@@ -461,7 +718,7 @@ class TypData:
             body_cell_style = default_style | cell_styles.get(
                 _locators.CellPos(row=row_idx, column=col.var)
             )
-            cell_content = data[row_idx][col.var].item()
+            cell_content = None if col.var == SUMMARY_STUB else data[row_idx][col.var].item()
             body_cells.append(
                 Cell(
                     Content(cell_content, text_style=body_cell_style.text),
@@ -469,4 +726,41 @@ class TypData:
                 )
             )
 
+        return body_cells
+
+    def _get_summary_row(
+        self,
+        row: SummaryRow,
+        columns: list[ColInfo],
+        style_index: SummaryStyleIndex,
+    ) -> list[Cell]:
+        """Build a single summary row."""
+        body_cells: list[Cell] = []
+        for col in columns:
+            if col.col_type == "stub":
+                default_style = (
+                    self.default_styles.grand_summary_stub
+                    if row.kind == "grand"
+                    else self.default_styles.summary_stub
+                )
+                cell_style = default_style | style_index.stub.get(
+                    (row.kind, row.group_id, row.position), StyleHolder()
+                )
+                content = row.label
+            else:
+                default_style = (
+                    self.default_styles.grand_summary_cell
+                    if row.kind == "grand"
+                    else self.default_styles.summary_cell
+                )
+                cell_style = default_style | style_index.body.get(
+                    (row.kind, row.group_id, row.position, col.var), StyleHolder()
+                )
+                content = t.cast("str | Typst | None", row.values.get(col.var, row.missing_text))
+            body_cells.append(
+                Cell(
+                    Content(content, text_style=cell_style.text),
+                    cell_style=cell_style.cell,
+                )
+            )
         return body_cells

@@ -64,6 +64,19 @@ def group_data() -> pl.DataFrame:
 
 
 @pytest.fixture
+def summary_data() -> pl.DataFrame:
+    return pl.DataFrame(
+        {
+            "category": ["Computing", "Office", "Computing", "Office"],
+            "product": ["Laptop", "Chair", "Monitor", "Desk"],
+            "units": [12, 20, 8, 5],
+            "revenue": [1200.0, 600.0, 950.0, 750.0],
+            "stock": [True, True, False, True],
+        }
+    )
+
+
+@pytest.fixture
 def column_selector_data() -> pl.DataFrame:
     """Data with a known column order, for testing integer column selectors."""
     return pl.DataFrame(

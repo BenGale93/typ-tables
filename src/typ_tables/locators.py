@@ -5,11 +5,15 @@ from typ_tables._locators import (
     LocBody,
     LocColumnLabels,
     LocFooter,
+    LocGrandSummary,
+    LocGrandSummaryStub,
     LocHeader,
     LocRowGroup,
     LocSpanner,
     LocStub,
     LocStubhead,
+    LocSummary,
+    LocSummaryStub,
 )
 
 __all__ = [
@@ -17,9 +21,13 @@ __all__ = [
     "LocBody",
     "LocColumnLabels",
     "LocFooter",
+    "LocGrandSummary",
+    "LocGrandSummaryStub",
     "LocHeader",
     "LocRowGroup",
     "LocSpanner",
     "LocStub",
     "LocStubhead",
+    "LocSummary",
+    "LocSummaryStub",
 ]
