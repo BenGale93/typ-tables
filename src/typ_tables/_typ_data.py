@@ -8,7 +8,7 @@ from functools import cached_property
 import narwhals as nw
 from narwhals.typing import IntoDataFrame, IntoDataFrameT
 
-from typ_tables import _locators, ttypes
+from typ_tables import _locale, _locators, ttypes
 from typ_tables._boxhead import Boxhead, ColInfo
 from typ_tables._constants import ROW_INDEX, SUMMARY_STUB
 from typ_tables._escape import Typst, escape_value
@@ -38,6 +38,7 @@ class TabOptions:
     """Table options collection."""
 
     column_labels_hidden: bool = False
+    locale: str | None = None
 
 
 @dataclass(frozen=True)
@@ -169,6 +170,12 @@ class TypData:
             figure=FigureArgs(),
         )
 
+    def _resolved_locale(self) -> _locale.Locale | None:
+        """Resolve the configured table locale, if any."""
+        if self.tab_options.locale is None:
+            return None
+        return _locale.resolve_locale(self.tab_options.locale)
+
     def format_df(self, df: ttypes.Data[IntoDataFrameT]) -> ttypes.Data[IntoDataFrameT]:
         """Apply all registered formatters to a dataset in order.
 
@@ -178,11 +185,12 @@ class TypData:
         Returns:
             The formatted DataFrame.
         """
+        resolved_locale = self._resolved_locale()
         new_df = df
         for f in self.formats:
-            new_df = f.fmt(new_df)
+            new_df = f.fmt(new_df, resolved_locale)
         for f in self.substitute:
-            new_df = f.fmt(new_df)
+            new_df = f.fmt(new_df, resolved_locale)
         return new_df
 
     def alignment(self) -> str:
@@ -399,11 +407,12 @@ class TypData:
             {ROW_INDEX: [0], **{col: [value] for col, value in values.items()}},
             backend=original_data.implementation,
         )
+        resolved_locale = self._resolved_locale()
         for formatter in [*self.formats, *self.substitute]:
             cols = [col for col in formatter.cols if col in values]
             if not cols:
                 continue
-            frame = formatter.func.fmt(frame, cols, [0])
+            frame = formatter.func.fmt(frame, cols, [0], resolved_locale)
         return {col: frame[col].item() for col in values}
 
     def _evaluate_summary(

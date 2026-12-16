@@ -6,7 +6,7 @@ from dataclasses import replace
 import narwhals as nw
 from narwhals.typing import IntoDataFrame
 
-from typ_tables import locators, ttypes
+from typ_tables import _locale, locators, ttypes
 from typ_tables._constants import ROW_INDEX, SUMMARY_STUB
 from typ_tables._escape import Typst
 from typ_tables._formats import (
@@ -69,6 +69,12 @@ def _create_table_string(original_data: ttypes.Data[IntoDataFrame], typ: TypData
 P = t.ParamSpec("P")
 
 
+def _normalize_locale(locale: str | None) -> str | None:
+    if locale is None:
+        return None
+    return _locale.normalize_locale(locale)
+
+
 class TypTable:
     """Build a Typst table from a DataFrame-like object.
 
@@ -79,7 +85,11 @@ class TypTable:
     """
 
     def __init__(
-        self, df: IntoDataFrame, rowname_col: str | None = None, groupname_col: str | None = None
+        self,
+        df: IntoDataFrame,
+        rowname_col: str | None = None,
+        groupname_col: str | None = None,
+        locale: str | None = None,
     ) -> None:
         """Initialize a `TypTable` from a DataFrame-like object.
 
@@ -87,10 +97,17 @@ class TypTable:
             df: Input DataFrame supported by Narwhals.
             rowname_col: Optional column used as row labels (stub column).
             groupname_col: Optional column used to group rows.
+            locale: Optional locale identifier used as the table-level formatting
+                locale, such as `"en-US"` or `"de-DE"`. Identifiers are matched
+                case-insensitively and `_` is accepted in place of `-`. When unset,
+                existing formatting defaults are preserved; the host OS locale is
+                never read. Date and time formatting does not yet use locale
+                conventions.
 
         Raises:
             ValueError: If `df` has zero columns.
             ValueError: If `groupname_col` is set without `rowname_col`.
+            ValueError: If `locale` is not a recognised locale.
         """
         if not len(df.columns):
             msg = "Data must have at least one column."
@@ -98,8 +115,10 @@ class TypTable:
         if rowname_col is None and groupname_col is not None:
             msg = "If groupname_col is provided, so must rowname_col."
             raise ValueError(msg)
+        normalized_locale = _normalize_locale(locale)
         self._df = nw.from_native(df, eager_only=True).with_row_index(ROW_INDEX)
         self._typ_data = TypData.from_data(self._df, rowname_col, groupname_col)
+        self._typ_data.tab_options = replace(self._typ_data.tab_options, locale=normalized_locale)
 
     def to_typst(self) -> str:
         """Render the configured table as Typst markup.
@@ -524,13 +543,15 @@ class TypTable:
         drop_trailing_zeros: bool = False,
         drop_trailing_dec_mark: bool = True,
         use_seps: bool = True,
+        min_sep_threshold: int | None = None,
         accounting: bool = False,
         scale_by: float = 1,
         compact: bool = False,
         pattern: str = "{x}",
-        dec_mark: str = ".",
-        sep_mark: str = ",",
+        dec_mark: str | None = None,
+        sep_mark: str | None = None,
         force_sign: bool = False,
+        locale: str | None = None,
     ) -> t.Self:
         """Format selected numeric values with configurable numeric rules.
 
@@ -542,13 +563,23 @@ class TypTable:
             drop_trailing_zeros: Whether to remove trailing zero digits.
             drop_trailing_dec_mark: Whether to remove dangling decimal marks.
             use_seps: Whether to include thousands separators.
+            min_sep_threshold: Number of integer digits required beyond the final
+                three before separators are inserted. Defaults to the active locale's
+                minimum grouping digits, or `1` without a locale. For example, with
+                the default grouping mark, `1234` formats as `1,234` with `1` but as
+                `1234` with `2`, and `12345` formats as `12,345` with `2` but as
+                `12345` with `3`.
             accounting: Whether to use accounting-style negatives.
             scale_by: Multiplicative scaling factor before formatting.
             compact: Whether to compact large numbers (for example, `1K`).
             pattern: Output pattern containing `{x}` placeholder.
-            dec_mark: Decimal mark character.
-            sep_mark: Thousands separator character.
+            dec_mark: Decimal mark character. Defaults to the locale's decimal mark,
+                or `.` without a locale.
+            sep_mark: Thousands separator character. Defaults to the locale's group
+                mark, or `,` without a locale.
             force_sign: Whether to always show explicit sign symbols.
+            locale: Optional locale override for this formatting call. Defaults to
+                the table-level locale.
 
         Returns:
             The current table instance for chaining.
@@ -562,6 +593,7 @@ class TypTable:
                     drop_trailing_zeros=drop_trailing_zeros,
                     drop_trailing_dec_mark=drop_trailing_dec_mark,
                     use_seps=use_seps,
+                    min_sep_threshold=_locale.validate_min_sep_threshold(min_sep_threshold),
                     accounting=accounting,
                     scale_by=scale_by,
                     compact=compact,
@@ -569,6 +601,7 @@ class TypTable:
                     dec_mark=dec_mark,
                     sep_mark=sep_mark,
                     force_sign=force_sign,
+                    locale=_normalize_locale(locale),
                 ),
                 columns,
                 rows,
@@ -582,12 +615,14 @@ class TypTable:
         rows: RowSelector | None = None,
         *,
         use_seps: bool = True,
+        min_sep_threshold: int | None = None,
         accounting: bool = False,
         scale_by: float = 1,
         compact: bool = False,
         pattern: str = "{x}",
-        sep_mark: str = ",",
+        sep_mark: str | None = None,
         force_sign: bool = False,
+        locale: str | None = None,
     ) -> t.Self:
         """Format selected integer values with configurable integer rules.
 
@@ -595,12 +630,21 @@ class TypTable:
             columns: Optional column selector limiting where formatting applies.
             rows: Optional row selector limiting where formatting applies.
             use_seps: Whether to include thousands separators.
+            min_sep_threshold: Number of integer digits required beyond the final
+                three before separators are inserted. Defaults to the active locale's
+                minimum grouping digits, or `1` without a locale. For example, with
+                the default grouping mark, `1234` formats as `1,234` with `1` but as
+                `1234` with `2`, and `12345` formats as `12,345` with `2` but as
+                `12345` with `3`.
             accounting: Whether to use accounting-style negatives.
             scale_by: Multiplicative scaling factor before formatting.
             compact: Whether to compact large numbers (for example, `1K`).
             pattern: Output pattern containing `{x}` placeholder.
-            sep_mark: Thousands separator character.
+            sep_mark: Thousands separator character. Defaults to the locale's group
+                mark, or `,` without a locale.
             force_sign: Whether to always show explicit sign symbols.
+            locale: Optional locale override for this formatting call. Defaults to
+                the table-level locale.
 
         Returns:
             The current table instance for chaining.
@@ -610,12 +654,14 @@ class TypTable:
                 self._df,
                 Integer(
                     use_seps=use_seps,
+                    min_sep_threshold=_locale.validate_min_sep_threshold(min_sep_threshold),
                     accounting=accounting,
                     scale_by=scale_by,
                     compact=compact,
                     pattern=pattern,
                     sep_mark=sep_mark,
                     force_sign=force_sign,
+                    locale=_normalize_locale(locale),
                 ),
                 columns,
                 rows,
@@ -633,13 +679,15 @@ class TypTable:
         drop_trailing_dec_mark: bool = True,
         scale_values: bool = True,
         use_seps: bool = True,
+        min_sep_threshold: int | None = None,
         accounting: bool = False,
         pattern: str = "{x}",
-        dec_mark: str = ".",
-        sep_mark: str = ",",
+        dec_mark: str | None = None,
+        sep_mark: str | None = None,
         force_sign: bool = False,
-        placement: ttypes.Placement = "right",
-        incl_space: bool = False,
+        placement: ttypes.Placement | None = None,
+        incl_space: bool | None = None,
+        locale: str | None = None,
     ) -> t.Self:
         """Format selected numeric values as percentages.
 
@@ -651,14 +699,26 @@ class TypTable:
             drop_trailing_dec_mark: Whether to remove dangling decimal marks.
             scale_values: Should the values be scaled through multiplication by 100?
             use_seps: Whether to include thousands separators.
+            min_sep_threshold: Number of integer digits required beyond the final
+                three before separators are inserted. Defaults to the active locale's
+                minimum grouping digits, or `1` without a locale. For example, with
+                the default grouping mark, `1234` formats as `1,234` with `1` but as
+                `1234` with `2`, and `12345` formats as `12,345` with `2` but as
+                `12345` with `3`.
             accounting: Whether to use accounting-style negatives.
             pattern: Output pattern containing `{x}` placeholder.
-            sep_mark: Thousands separator character.
-            dec_mark: Decimal mark character.
+            sep_mark: Thousands separator character. Defaults to the locale's group
+                mark, or `,` without a locale.
+            dec_mark: Decimal mark character. Defaults to the locale's decimal mark,
+                or `.` without a locale.
             force_sign: Whether to always show explicit sign symbols.
             placement: Where to place the percent sign. Can be `left` or `right`.
+                Defaults to the locale's percent placement, or `right`.
             incl_space: An option for whether to include a space between the
-                value and the percent sign.
+                value and the percent sign. Defaults to the locale's spacing, or
+                `False`.
+            locale: Optional locale override for this formatting call. Defaults to
+                the table-level locale.
 
         Returns:
             The current table instance for chaining.
@@ -672,6 +732,7 @@ class TypTable:
                     drop_trailing_dec_mark=drop_trailing_dec_mark,
                     scale_values=scale_values,
                     use_seps=use_seps,
+                    min_sep_threshold=_locale.validate_min_sep_threshold(min_sep_threshold),
                     accounting=accounting,
                     pattern=pattern,
                     sep_mark=sep_mark,
@@ -679,6 +740,7 @@ class TypTable:
                     force_sign=force_sign,
                     placement=placement,
                     incl_space=incl_space,
+                    locale=_normalize_locale(locale),
                 ),
                 columns,
                 rows,
@@ -697,10 +759,11 @@ class TypTable:
         drop_trailing_dec_mark: bool = True,
         scale_by: float = 1,
         pattern: str = "{x}",
-        sep_mark: str = ",",
-        dec_mark: str = ".",
+        sep_mark: str | None = None,
+        dec_mark: str | None = None,
         force_sign_m: bool = False,
         force_sign_n: bool = False,
+        locale: str | None = None,
     ) -> t.Self:
         """Format selected numeric values in scientific notation.
 
@@ -713,12 +776,16 @@ class TypTable:
             drop_trailing_dec_mark: Whether to remove dangling decimal marks.
             scale_by: Multiplicative scaling factor before formatting.
             pattern: Output pattern containing `{x}` placeholder.
-            sep_mark: Thousands separator character.
-            dec_mark: Decimal mark character.
+            sep_mark: Thousands separator character. Defaults to the locale's group
+                mark, or `,` without a locale.
+            dec_mark: Decimal mark character. Defaults to the locale's decimal mark,
+                or `.` without a locale.
             force_sign_m: Should the plus sign be shown for positive values of
                 the mantissa (first component)?
             force_sign_n: Should the plus sign be shown for positive values of
                 the exponent (second component)?
+            locale: Optional locale override for this formatting call. Defaults to
+                the table-level locale.
 
         Returns:
             The current table instance for chaining.
@@ -737,6 +804,7 @@ class TypTable:
                     dec_mark=dec_mark,
                     force_sign_m=force_sign_m,
                     force_sign_n=force_sign_n,
+                    locale=_normalize_locale(locale),
                 ),
                 columns,
                 rows,
@@ -755,10 +823,11 @@ class TypTable:
         drop_trailing_dec_mark: bool = True,
         scale_by: float = 1,
         pattern: str = "{x}",
-        sep_mark: str = ",",
-        dec_mark: str = ".",
+        sep_mark: str | None = None,
+        dec_mark: str | None = None,
         force_sign_m: bool = False,
         force_sign_n: bool = False,
+        locale: str | None = None,
     ) -> t.Self:
         """Format selected numeric values with engineering notation.
 
@@ -775,12 +844,16 @@ class TypTable:
             drop_trailing_dec_mark: Whether to remove dangling decimal marks.
             scale_by: Multiplicative scaling factor before formatting.
             pattern: Output pattern containing `{x}` placeholder.
-            sep_mark: Thousands separator character.
-            dec_mark: Decimal mark character.
+            sep_mark: Thousands separator character. Defaults to the locale's group
+                mark, or `,` without a locale.
+            dec_mark: Decimal mark character. Defaults to the locale's decimal mark,
+                or `.` without a locale.
             force_sign_m: Should the plus sign be shown for positive values of
                 the mantissa (first component)?
             force_sign_n: Should the plus sign be shown for positive values of
                 the exponent (second component)?
+            locale: Optional locale override for this formatting call. Defaults to
+                the table-level locale.
 
         Returns:
             The current table instance for chaining.
@@ -799,6 +872,7 @@ class TypTable:
                     dec_mark=dec_mark,
                     force_sign_m=force_sign_m,
                     force_sign_n=force_sign_n,
+                    locale=_normalize_locale(locale),
                 ),
                 columns,
                 rows,
@@ -816,15 +890,17 @@ class TypTable:
         decimals: int | None = None,
         drop_trailing_dec_mark: bool = True,
         use_seps: bool = True,
-        accounting: bool = False,
+        min_sep_threshold: int | None = None,
+        accounting: bool | None = None,
         scale_by: float = 1,
         compact: bool = False,
         pattern: str = "{x}",
-        sep_mark: str = ",",
-        dec_mark: str = ".",
+        sep_mark: str | None = None,
+        dec_mark: str | None = None,
         force_sign: bool = False,
-        placement: ttypes.Placement = "left",
-        incl_space: bool = False,
+        placement: ttypes.Placement | None = None,
+        incl_space: bool | None = None,
+        locale: str | None = None,
     ) -> t.Self:
         """Format selected numeric values as currency.
 
@@ -843,17 +919,30 @@ class TypTable:
                 (e.g. 0 for JPY and 3 for BHD), or 0 if no exponent is defined.
             drop_trailing_dec_mark: Whether to remove dangling decimal marks.
             use_seps: Whether to include thousands separators.
+            min_sep_threshold: Number of integer digits required beyond the final
+                three before separators are inserted. Defaults to the active locale's
+                minimum grouping digits, or `1` without a locale. For example, with
+                the default grouping mark, `1234` formats as `1,234` with `1` but as
+                `1234` with `2`, and `12345` formats as `12,345` with `2` but as
+                `12345` with `3`.
             accounting: Whether to use accounting style, which wraps negative
-                numbers in parentheses instead of using a minus sign.
+                numbers in parentheses instead of using a minus sign. Defaults to
+                the locale's accounting convention, or `False` without a locale.
             scale_by: Multiplicative scaling factor before formatting.
             compact: Whether to compact large numbers (for example, `1K`).
             pattern: Output pattern containing `{x}` placeholder.
-            sep_mark: Thousands separator character.
-            dec_mark: Decimal mark character.
+            sep_mark: Thousands separator character. Defaults to the locale's group
+                mark, or `,` without a locale.
+            dec_mark: Decimal mark character. Defaults to the locale's decimal mark,
+                or `.` without a locale.
             force_sign: Whether to always show explicit sign symbols.
             placement: Where to place the currency sign. Can be `left` or `right`.
+                Defaults to the locale's currency placement, or `left`.
             incl_space: An option for whether to include a space between the
-                value and the currency sign.
+                value and the currency sign. Defaults to the locale's currency
+                spacing, or `False`.
+            locale: Optional locale override for this formatting call. Defaults to
+                the table-level locale.
 
         Returns:
             The current table instance for chaining.
@@ -867,6 +956,7 @@ class TypTable:
                     decimals=decimals,
                     drop_trailing_dec_mark=drop_trailing_dec_mark,
                     use_seps=use_seps,
+                    min_sep_threshold=_locale.validate_min_sep_threshold(min_sep_threshold),
                     accounting=accounting,
                     scale_by=scale_by,
                     compact=compact,
@@ -876,6 +966,7 @@ class TypTable:
                     force_sign=force_sign,
                     placement=placement,
                     incl_space=incl_space,
+                    locale=_normalize_locale(locale),
                 ),
                 columns,
                 rows,
@@ -1077,11 +1168,13 @@ class TypTable:
         drop_trailing_zeros: bool = True,
         drop_trailing_dec_mark: bool = True,
         use_seps: bool = True,
+        min_sep_threshold: int | None = None,
         pattern: str = "{x}",
-        sep_mark: str = ",",
-        dec_mark: str = ".",
+        sep_mark: str | None = None,
+        dec_mark: str | None = None,
         force_sign: bool = False,
         incl_space: bool = True,
+        locale: str | None = None,
     ) -> t.Self:
         """Format selected numeric values as bytes with human-readable units.
 
@@ -1115,20 +1208,26 @@ class TypTable:
                 marks are not shown.
             use_seps: The `use_seps` option allows for the use of digit group separators.
                 The type of digit group separator is set by `sep_mark`.
+            min_sep_threshold: Number of integer digits required beyond the final
+                three before separators are inserted. Defaults to the active locale's
+                minimum grouping digits, or `1` without a locale. For example, with
+                the default grouping mark, `1234` formats as `1,234` with `1` but as
+                `1234` with `2`, and `12345` formats as `12,345` with `2` but as
+                `12345` with `3`.
             pattern: A formatting pattern that allows for decoration of the formatted value.
                 The formatted value is represented by the `{x}` (which can be used multiple
                 times, if needed) and all other characters will be interpreted as string literals.
-            sep_mark: The string to use as a separator between groups of digits. For example,
-                using `sep_mark=","` with a value of `1000` would result in a formatted value
-                of `"1,000"`.
-            dec_mark: The string to be used as the decimal mark. For example, using
-                `dec_mark=","` with the value `0.152` would result in a formatted value of
-                `"0,152"`.
+            sep_mark: The string to use as a separator between groups of digits. Defaults
+                to the locale's group mark, or `,` without a locale.
+            dec_mark: The string to be used as the decimal mark. Defaults to the locale's
+                decimal mark, or `.` without a locale.
             force_sign: Should the positive sign be shown for positive values (effectively
                 showing a sign for all values except zero)? If so, use `True` for this option.
                 The default is `False`, where only negative numbers will display a minus sign.
             incl_space: An option for whether to include a space between the value and the
                 unit symbol. The default is to include a space character.
+            locale: Optional locale override for this formatting call. Defaults to
+                the table-level locale.
 
         Returns:
             The current table instance for chaining.
@@ -1143,11 +1242,13 @@ class TypTable:
                     drop_trailing_zeros=drop_trailing_zeros,
                     drop_trailing_dec_mark=drop_trailing_dec_mark,
                     use_seps=use_seps,
+                    min_sep_threshold=_locale.validate_min_sep_threshold(min_sep_threshold),
                     pattern=pattern,
                     sep_mark=sep_mark,
                     dec_mark=dec_mark,
                     force_sign=force_sign,
                     incl_space=incl_space,
+                    locale=_normalize_locale(locale),
                 ),
                 columns,
                 rows,
@@ -1377,18 +1478,34 @@ class TypTable:
         self._typ_data.figure = replace(self._typ_data.figure, _id=id)
         return self
 
-    def tab_options(self, *, column_labels_hidden: bool = False) -> t.Self:
+    def tab_options(
+        self, *, column_labels_hidden: bool | None = None, locale: str | None = None
+    ) -> t.Self:
         """Modify the table output options.
 
         Args:
-            column_labels_hidden: An option to hide the column labels.
+            column_labels_hidden: An option to hide the column labels. Passing `None`
+                (or omitting it) preserves the current setting.
+            locale: Optional locale identifier for table-level formatting. Overrides
+                any locale set in the constructor; passing `None` preserves the
+                current locale.
 
         Returns:
             The current table instance for chaining.
         """
-        options = locals()
-        del options["self"]
-        self._typ_data.tab_options = replace(self._typ_data.tab_options, **options)
+        effective_locale = (
+            self._typ_data.tab_options.locale if locale is None else _normalize_locale(locale)
+        )
+        effective_hidden = (
+            self._typ_data.tab_options.column_labels_hidden
+            if column_labels_hidden is None
+            else column_labels_hidden
+        )
+        self._typ_data.tab_options = replace(
+            self._typ_data.tab_options,
+            column_labels_hidden=effective_hidden,
+            locale=effective_locale,
+        )
         return self
 
 

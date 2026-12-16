@@ -21,9 +21,11 @@ class NumericSubConfig:
     drop_trailing_zeros: bool
     drop_trailing_dec_mark: bool
     use_seps: bool
+    min_sep_threshold: int
     sep_mark: str
     dec_mark: str
     force_sign: bool
+    group_sizes: tuple[int, ...] = (3,)
 
 
 def format_number_compactly(value: float, config: NumericSubConfig) -> str:
@@ -72,8 +74,10 @@ def value_to_decimal_notation(value: float, config: NumericSubConfig) -> str:
             value=value,
             n_sigfig=config.n_sigfig,
             use_seps=config.use_seps,
+            min_sep_threshold=config.min_sep_threshold,
             sep_mark=config.sep_mark,
             dec_mark=config.dec_mark,
+            group_sizes=config.group_sizes,
         )
 
     else:
@@ -85,8 +89,10 @@ def value_to_decimal_notation(value: float, config: NumericSubConfig) -> str:
             decimals=config.decimals,
             drop_trailing_zeros=config.drop_trailing_zeros,
             use_seps=config.use_seps,
+            min_sep_threshold=config.min_sep_threshold,
             sep_mark=config.sep_mark,
             dec_mark=config.dec_mark,
+            group_sizes=config.group_sizes,
         )
 
     if config.drop_trailing_dec_mark:
@@ -101,13 +107,15 @@ def value_to_decimal_notation(value: float, config: NumericSubConfig) -> str:
     return result
 
 
-def format_number_n_sigfig(
+def format_number_n_sigfig(  # noqa: PLR0913
     value: float,
     *,
     n_sigfig: int,
     use_seps: bool = True,
+    min_sep_threshold: int = 1,
     sep_mark: str = ",",
     dec_mark: str = ".",
+    group_sizes: tuple[int, ...] = (3,),
 ) -> str:
     sig_digits, power, is_negative = get_number_profile(value, n_sigfig)
 
@@ -122,17 +130,16 @@ def format_number_n_sigfig(
     decimal_part = number_parts[1] if len(number_parts) > 1 else ""
 
     # Initialize formatted representations of integer and decimal parts
-    formatted_integer = ""
     formatted_decimal = dec_mark + decimal_part if decimal_part else ""
 
     # Insert grouping separators within the integer part
-    if use_seps:
-        for count, digit in enumerate(reversed(integer_part)):
-            if count and count % 3 == 0:
-                formatted_integer = sep_mark + formatted_integer
-            formatted_integer = digit + formatted_integer
-    else:
-        formatted_integer = integer_part
+    formatted_integer = insert_group_seps(
+        integer_part,
+        sep_mark,
+        use_seps=use_seps,
+        min_sep_threshold=min_sep_threshold,
+        group_sizes=group_sizes,
+    )
 
     # Add back the negative sign if the number is negative
     if is_negative:
@@ -148,8 +155,10 @@ def format_number_fixed_decimals(  # noqa: PLR0913
     decimals: int,
     drop_trailing_zeros: bool = False,
     use_seps: bool = True,
+    min_sep_threshold: int = 1,
     sep_mark: str = ",",
     dec_mark: str = ".",
+    group_sizes: tuple[int, ...] = (3,),
 ) -> str:
     is_negative = value < 0
 
@@ -164,17 +173,16 @@ def format_number_fixed_decimals(  # noqa: PLR0913
     decimal_part = number_parts[1] if len(number_parts) > 1 else ""
 
     # Initialize formatted representations of integer and decimal parts
-    formatted_integer = ""
     formatted_decimal = dec_mark + decimal_part if decimal_part else ""
 
     # Insert grouping separators within the integer part
-    if use_seps:
-        for count, digit in enumerate(reversed(integer_part)):
-            if count and count % 3 == 0:
-                formatted_integer = sep_mark + formatted_integer
-            formatted_integer = digit + formatted_integer
-    else:
-        formatted_integer = integer_part
+    formatted_integer = insert_group_seps(
+        integer_part,
+        sep_mark,
+        use_seps=use_seps,
+        min_sep_threshold=min_sep_threshold,
+        group_sizes=group_sizes,
+    )
 
     # Add back the negative sign if the number is negative
     if is_negative:
@@ -192,6 +200,36 @@ def format_number_fixed_decimals(  # noqa: PLR0913
         result = result.rstrip("0")
 
     return result
+
+
+def insert_group_seps(
+    integer_part: str,
+    sep_mark: str,
+    *,
+    use_seps: bool = True,
+    min_sep_threshold: int = 1,
+    group_sizes: tuple[int, ...] = (3,),
+) -> str:
+    """Insert grouping separators into an integer part.
+
+    `use_seps=False` disables grouping regardless of the other options. Grouping
+    starts once the integer part has at least `min_sep_threshold + 3` digits.
+    `group_sizes` is read from the right, repeating its final size (for example
+    `(3,)` for international grouping or `(3, 2)` for Indian grouping).
+    """
+    if not use_seps or not group_sizes or len(integer_part) < min_sep_threshold + 3:
+        return integer_part
+
+    groups: list[str] = []
+    remaining = integer_part
+    group_index = 0
+    while remaining:
+        size = group_sizes[min(group_index, len(group_sizes) - 1)]
+        groups.append(remaining[-size:])
+        remaining = remaining[:-size]
+        group_index += 1
+
+    return sep_mark.join(reversed(groups))
 
 
 def get_number_profile(value: float, n_sigfig: int) -> tuple[str, int, bool]:

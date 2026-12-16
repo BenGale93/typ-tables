@@ -120,6 +120,20 @@ class TestGrandSummaryRows:
 
         assert len(warnings) == 0
 
+    def test_grand_summary_uses_table_locale(self, table_check, summary_data):
+        table = (
+            TypTable(summary_data, rowname_col="product", locale="de-DE")
+            .fmt_number(columns="revenue", decimals=1)
+            .grand_summary_rows(fns={"Grand Total": nw.col("revenue").sum()})
+        )
+        result = table.to_typst()
+
+        assert "[3.500,0]" in result
+
+        warnings = table_check(result)
+
+        assert len(warnings) == 0
+
     def test_grand_summary_missing_and_non_numeric_values(self, table_check):
         df = pl.DataFrame(
             {
@@ -256,6 +270,26 @@ class TestGroupSummaryRows:
         assert result.index("[Grand]") < result.index("[Computing]")
         assert result.index("[Computing]") < result.index("[Total]")
         assert result.index("[Total]") < result.index("[Laptop]")
+
+        warnings = table_check(result)
+
+        assert len(warnings) == 0
+
+    def test_group_summary_uses_table_locale(self, table_check, summary_data):
+        table = (
+            TypTable(
+                summary_data,
+                rowname_col="product",
+                groupname_col="category",
+                locale="de-DE",
+            )
+            .fmt_number(columns="revenue", decimals=0)
+            .summary_rows(fns={"Total": nw.col("revenue").sum()})
+        )
+        result = table.to_typst()
+
+        assert "[2.150]" in result
+        assert "[1.350]" in result
 
         warnings = table_check(result)
 

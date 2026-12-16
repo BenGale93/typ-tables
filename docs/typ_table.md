@@ -82,6 +82,50 @@ typst = (
 
 ::: typ_tables.TypTable.fmt_bytes
 
+## Locales
+
+Locale conventions can be set for the whole table with
+`TypTable(df, locale="de-DE")` or `tab_options(locale="de-DE")`, and overridden
+for a single formatting call with `locale=`. Locale identifiers are matched
+case-insensitively and accept `_` in place of `-`, for example `"en_gb"`.
+
+Locale defaults affect `fmt_number`, `fmt_integer`, `fmt_percentage`,
+`fmt_scientific`, `fmt_engineering`, `fmt_currency`, and `fmt_bytes`. They
+control decimal and grouping marks, grouping widths and thresholds, percentage
+and currency placement and spacing, accounting negatives, scientific exponent
+symbols, and byte decimal and grouping marks. Date and time localization is not
+covered yet.
+
+Explicit formatter arguments take precedence over the locale, and a per-call
+`locale=` takes precedence over the table-level locale:
+
+```python
+typst = (
+    TypTable(df, locale="de-DE")
+    .fmt_number(columns="revenue", decimals=2)
+    .fmt_integer(columns="units", locale="en-IN")
+    .to_typst()
+)
+```
+
+Without a locale, formatting keeps the existing defaults exactly and the host
+OS locale is never read. Passing `locale=None` to `tab_options()` preserves the
+current table locale, and omitting `column_labels_hidden` preserves its current
+setting.
+
+### Digit grouping thresholds
+
+`min_sep_threshold=` delays digit grouping until the integer part has at least
+`min_sep_threshold + 3` digits. The default is `1`, or the active locale's
+minimum grouping digits when a locale is configured, and an explicit value
+overrides the locale:
+
+```python
+TypTable(df).fmt_number(columns="n", min_sep_threshold=2)
+# 1234 -> 1234
+# 12345 -> 12,345
+```
+
 ## Modifying Columns
 
 ::: typ_tables.TypTable.cols_align

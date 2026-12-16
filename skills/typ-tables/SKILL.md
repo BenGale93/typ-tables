@@ -86,6 +86,15 @@ Prefer the specialized `fmt_*` method for the data type:
 - `fmt_currency(currency="USD")` defaults to the currency exponent (zero if undefined).
   Override with `decimals`, or use `use_subunits=False` for whole units.
 - `fmt_scientific()`, `fmt_engineering()`, `fmt_bytes()`
+- Numeric formatters with digit grouping accept `min_sep_threshold=` to delay
+  grouping until the integer part has at least `min_sep_threshold + 3` digits
+  (default `1`, so grouping starts at `1,000`; with a locale, defaults to the
+  locale's minimum grouping digits unless overridden). For example,
+  `min_sep_threshold=2` leaves `1234` ungrouped and formats `12345` as
+  `12,345`; `min_sep_threshold=3` groups from `123456`.
+- `fmt_number()`, `fmt_integer()`, `fmt_percentage()`, `fmt_scientific()`,
+  `fmt_engineering()`, `fmt_currency()`, and `fmt_bytes()` accept `locale=` for
+  a per-call locale override.
 - `fmt_date()`, `fmt_time()`, `fmt_datetime()`
 - `fmt_tf()` for booleans
 - `fmt(f_string="{}")` for simple custom f-string formatting; the format string
@@ -95,6 +104,34 @@ Prefer the specialized `fmt_*` method for the data type:
 
 Apply formatting before or after labels and styles as convenient; the builder
 stores rules and renders them at `to_typst()`.
+
+## Locales
+
+Set a table-level locale with `TypTable(df, locale="de-DE")` or
+`tab_options(locale="de-DE")`, and override it on individual formatting calls:
+
+```python
+table = (
+    TypTable(df, locale="de-DE")
+    .fmt_number(columns="revenue", decimals=2)
+    .fmt_integer(columns="units", locale="en-IN")
+)
+```
+
+- Locale identifiers are case-insensitive, accept `_` in place of `-`, and
+  support BCP 47 tags plus common aliases such as `en`, `de`, and `fr`.
+- Supported formatting methods are `fmt_number`, `fmt_integer`,
+  `fmt_percentage`, `fmt_scientific`, `fmt_engineering`, `fmt_currency`, and
+  `fmt_bytes`. Locale data controls decimal/grouping marks, grouping widths and
+  thresholds, percentage/currency placement and spacing, accounting negatives,
+  scientific exponent symbols, and byte decimal/grouping marks.
+- Precedence: explicit formatter arguments win over the per-call `locale=`,
+  which wins over the table-level locale, which wins over existing defaults.
+- `tab_options(locale=...)` can be called before or after `fmt_*` methods.
+  Passing `locale=None` to `tab_options()` preserves the current locale.
+- With no locale configured, output is unchanged and the host OS locale is
+  never read. Date and time formatting does not yet use locale conventions.
+- Invalid locale identifiers raise `ValueError` immediately.
 
 ## Summary Rows
 
