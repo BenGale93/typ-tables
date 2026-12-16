@@ -1464,12 +1464,13 @@ class TypTable:
         return self
 
     def tab_options(
-        self, *, column_labels_hidden: bool = False, locale: str | None = None
+        self, *, column_labels_hidden: bool | None = None, locale: str | None = None
     ) -> t.Self:
         """Modify the table output options.
 
         Args:
-            column_labels_hidden: An option to hide the column labels.
+            column_labels_hidden: An option to hide the column labels. Passing `None`
+                (or omitting it) preserves the current setting.
             locale: Optional locale identifier for table-level formatting. Overrides
                 any locale set in the constructor; passing `None` preserves the
                 current locale.
@@ -1480,9 +1481,14 @@ class TypTable:
         effective_locale = (
             self._typ_data.tab_options.locale if locale is None else _normalize_locale(locale)
         )
+        effective_hidden = (
+            self._typ_data.tab_options.column_labels_hidden
+            if column_labels_hidden is None
+            else column_labels_hidden
+        )
         self._typ_data.tab_options = replace(
             self._typ_data.tab_options,
-            column_labels_hidden=column_labels_hidden,
+            column_labels_hidden=effective_hidden,
             locale=effective_locale,
         )
         return self

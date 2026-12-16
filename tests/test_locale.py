@@ -190,6 +190,24 @@ class TestTableLocale:
 
         assert table._typ_data.tab_options.locale == "de"
 
+    def test_tab_options_preserves_hidden_labels_when_setting_locale(self):
+        # pyrefly: ignore [bad-argument-type]
+        table = TypTable(pl.DataFrame({"n": [1]})).tab_options(column_labels_hidden=True)
+        table = table.tab_options(locale="de-DE")
+
+        assert table._typ_data.tab_options.column_labels_hidden is True
+        assert table._typ_data.tab_options.locale == "de"
+
+    def test_tab_options_explicitly_shows_labels(self):
+        table = (
+            # pyrefly: ignore [bad-argument-type]
+            TypTable(pl.DataFrame({"n": [1]}))
+            .tab_options(column_labels_hidden=True)
+            .tab_options(column_labels_hidden=False)
+        )
+
+        assert table._typ_data.tab_options.column_labels_hidden is False
+
     def test_constructor_rejects_invalid_locale(self):
         with pytest.raises(ValueError, match="'xx-YY' is not a recognised locale"):
             # pyrefly: ignore [bad-argument-type]
