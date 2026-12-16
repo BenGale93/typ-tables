@@ -35,6 +35,7 @@ from typ_tables._summary import SummarySpec, validate_side
 from typ_tables._typ_data import Heading, TypData
 from typ_tables._utils import OrderedSet
 from typ_tables.style import CellStyle, Sides, TextStyle
+from typ_tables.ttypes import DataFrameLike
 
 
 def _create_table_string(original_data: ttypes.Data[IntoDataFrame], typ: TypData) -> str:
@@ -86,7 +87,7 @@ class TypTable:
 
     def __init__(
         self,
-        df: IntoDataFrame,
+        df: DataFrameLike,
         rowname_col: str | None = None,
         groupname_col: str | None = None,
         locale: str | None = None,
@@ -116,7 +117,9 @@ class TypTable:
             msg = "If groupname_col is provided, so must rowname_col."
             raise ValueError(msg)
         normalized_locale = _normalize_locale(locale)
-        self._df = nw.from_native(df, eager_only=True).with_row_index(ROW_INDEX)
+        self._df = nw.from_native(t.cast("IntoDataFrame", df), eager_only=True).with_row_index(
+            ROW_INDEX
+        )
         self._typ_data = TypData.from_data(self._df, rowname_col, groupname_col)
         self._typ_data.tab_options = replace(self._typ_data.tab_options, locale=normalized_locale)
 
@@ -1511,6 +1514,7 @@ class TypTable:
 
 __all__ = [
     "ColumnSelector",
+    "DataFrameLike",
     "RowSelector",
     "SummaryRowSelector",
     "TypTable",

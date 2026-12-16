@@ -112,7 +112,6 @@ class TestResolveColumnsWithRowIndex:
             }
         )
 
-        # pyrefly: ignore [bad-argument-type]
         table = TypTable(df, rowname_col="fruit", groupname_col="group")
 
         assert _location.resolve_columns(table._df, 0) == ["group"]

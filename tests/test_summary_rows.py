@@ -105,7 +105,6 @@ class TestGrandSummaryRows:
     def test_summary_formatting_ignores_row_selectors(self, table_check):
         df = pl.DataFrame({"label": ["a", "b"], "x": [1.0, 2.0]})
         table = (
-            # pyrefly: ignore [bad-argument-type]
             TypTable(df, rowname_col="label")
             .fmt_number(columns="x", rows=[1], decimals=2)
             .grand_summary_rows(fns={"Total": nw.col("x").sum()})
@@ -143,7 +142,6 @@ class TestGrandSummaryRows:
                 "text": ["alpha", "beta"],
             }
         )
-        # pyrefly: ignore [bad-argument-type]
         table = TypTable(df, rowname_col="label").grand_summary_rows(
             fns={"Text": nw.col("text").min(), "Null": nw.col("y").mean()},
             missing_text="N/A",
@@ -160,7 +158,6 @@ class TestGrandSummaryRows:
     def test_grand_summary_inherits_fstring_and_prefers_missing_text(self, table_check):
         df = pl.DataFrame({"label": ["a", "b"], "name": ["a", "b"], "value": [1, 2]})
         table = (
-            # pyrefly: ignore [bad-argument-type]
             TypTable(df, rowname_col="label")
             .fmt(f_string="^{}*", columns="name")
             .sub_missing(missing_text="missing")
@@ -390,7 +387,6 @@ class TestGroupSummaryRows:
     )
     def test_every_group_key_gets_summary(self, table_check, group_values):
         df = pl.DataFrame({"g": group_values, "row": ["r1", "r2", "r3"], "x": [1, 2, 3]})
-        # pyrefly: ignore [bad-argument-type]
         table = TypTable(df, rowname_col="row", groupname_col="g").summary_rows(
             fns={"Total": nw.col("x").sum()}
         )
@@ -408,7 +404,6 @@ class TestGroupSummaryRows:
     def test_missing_group_key_has_consistent_label_and_selection(self, table_check, backend):
         df = pl.DataFrame({"g": [None, "a", None], "row": ["r1", "r2", "r3"], "x": [1, 2, 3]})
         native = df if backend == "polars" else df.to_pandas()
-        # pyrefly: ignore [bad-argument-type]
         table = TypTable(native, rowname_col="row", groupname_col="g").summary_rows(
             fns={"Total": nw.col("x").sum()}, groups=[None]
         )
@@ -426,7 +421,6 @@ class TestGroupSummaryRows:
 
     def test_group_keys_that_stringify_alike_stay_distinct(self, table_check):
         df = pd.DataFrame({"g": [1, "1"], "row": ["r1", "r2"], "x": [10, 20]})
-        # pyrefly: ignore [bad-argument-type]
         table = TypTable(df, rowname_col="row", groupname_col="g").summary_rows(
             fns={"Total": nw.col("x").sum()}
         )
@@ -442,13 +436,11 @@ class TestGroupSummaryRows:
     def test_unhashable_group_key_raises(self):
         df = pd.DataFrame({"g": [[1], [2]], "row": ["r1", "r2"], "x": [1, 2]})
         with pytest.raises(TypeError, match="Group keys must be hashable"):
-            # pyrefly: ignore [bad-argument-type]
             TypTable(df, rowname_col="row", groupname_col="g")
 
     def test_groups_filter_uses_original_non_string_key_type(self, table_check):
         df = pl.DataFrame({"g": [1, 2, 1], "row": ["r1", "r2", "r3"], "x": [1, 2, 3]})
         table = (
-            # pyrefly: ignore [bad-argument-type]
             TypTable(df, rowname_col="row", groupname_col="g")
             .summary_rows(fns={"Total": nw.col("x").sum()}, groups=1)
             .tab_style(
@@ -475,7 +467,6 @@ class TestGroupSummaryRows:
                 "y": [None, None, None],
             }
         )
-        # pyrefly: ignore [bad-argument-type]
         table = TypTable(df, rowname_col="row", groupname_col="g").summary_rows(
             fns={"Missing": nw.col("y").mean()}, missing_text="N/A"
         )
@@ -606,7 +597,6 @@ class TestSummaryStyling:
 
     def test_style_missing_group_key_with_row_group_locator(self, table_check):
         df = pl.DataFrame({"g": [None, "a", None], "row": ["r1", "r2", "r3"], "x": [1, 2, 3]})
-        # pyrefly: ignore [bad-argument-type]
         table = TypTable(df, rowname_col="row", groupname_col="g").tab_style(
             locator=locators.LocRowGroup(group=[None]),
             text=style.TextStyle(fill="red"),

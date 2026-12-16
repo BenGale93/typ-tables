@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+* `DataFrameLike`, a public protocol for annotating helper functions that pass
+  DataFrames to `TypTable`.
 * Locale support via `TypTable(df, locale=...)` and `tab_options(locale=...)`,
   with per-call `locale=` overrides on `fmt_number`, `fmt_integer`,
   `fmt_percentage`, `fmt_scientific`, `fmt_engineering`, `fmt_currency`, and
@@ -38,6 +40,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+* `TypTable` now type-checks when passed Polars, pandas, and other
+  Narwhals-compatible DataFrames under Pyrefly strict mode, without per-call
+  suppressions. Runtime behavior is unchanged.
 * `fmt_scientific` and `fmt_engineering` now remove the active decimal mark
   (not just `.`) when `drop_trailing_dec_mark=True`.
 * Row groups now support missing, empty, and non-string group keys with

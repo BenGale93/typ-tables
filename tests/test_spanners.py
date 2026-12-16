@@ -466,7 +466,6 @@ class TestTabSpannerDelim:
         df = pl.DataFrame(data)
 
         with pytest.raises(ValueError, match="different length"):
-            # pyrefly: ignore [bad-argument-type]
             _ = TypTable(df).tab_spanner_delim()
 
     def test_no_splits_does_nothing(self, table_check, delim_df):
