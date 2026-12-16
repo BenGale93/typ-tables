@@ -524,6 +524,7 @@ class TypTable:
         drop_trailing_zeros: bool = False,
         drop_trailing_dec_mark: bool = True,
         use_seps: bool = True,
+        min_sep_threshold: int = 1,
         accounting: bool = False,
         scale_by: float = 1,
         compact: bool = False,
@@ -542,6 +543,9 @@ class TypTable:
             drop_trailing_zeros: Whether to remove trailing zero digits.
             drop_trailing_dec_mark: Whether to remove dangling decimal marks.
             use_seps: Whether to include thousands separators.
+            min_sep_threshold: Number of integer digits required beyond the final
+                three before separators are inserted. Defaults to `1`, so grouping
+                starts at four digits (`1,000`).
             accounting: Whether to use accounting-style negatives.
             scale_by: Multiplicative scaling factor before formatting.
             compact: Whether to compact large numbers (for example, `1K`).
@@ -562,6 +566,7 @@ class TypTable:
                     drop_trailing_zeros=drop_trailing_zeros,
                     drop_trailing_dec_mark=drop_trailing_dec_mark,
                     use_seps=use_seps,
+                    min_sep_threshold=min_sep_threshold,
                     accounting=accounting,
                     scale_by=scale_by,
                     compact=compact,
@@ -582,6 +587,7 @@ class TypTable:
         rows: RowSelector | None = None,
         *,
         use_seps: bool = True,
+        min_sep_threshold: int = 1,
         accounting: bool = False,
         scale_by: float = 1,
         compact: bool = False,
@@ -595,6 +601,9 @@ class TypTable:
             columns: Optional column selector limiting where formatting applies.
             rows: Optional row selector limiting where formatting applies.
             use_seps: Whether to include thousands separators.
+            min_sep_threshold: Number of integer digits required beyond the final
+                three before separators are inserted. Defaults to `1`, so grouping
+                starts at four digits (`1,000`).
             accounting: Whether to use accounting-style negatives.
             scale_by: Multiplicative scaling factor before formatting.
             compact: Whether to compact large numbers (for example, `1K`).
@@ -610,6 +619,7 @@ class TypTable:
                 self._df,
                 Integer(
                     use_seps=use_seps,
+                    min_sep_threshold=min_sep_threshold,
                     accounting=accounting,
                     scale_by=scale_by,
                     compact=compact,
@@ -633,6 +643,7 @@ class TypTable:
         drop_trailing_dec_mark: bool = True,
         scale_values: bool = True,
         use_seps: bool = True,
+        min_sep_threshold: int = 1,
         accounting: bool = False,
         pattern: str = "{x}",
         dec_mark: str = ".",
@@ -651,6 +662,9 @@ class TypTable:
             drop_trailing_dec_mark: Whether to remove dangling decimal marks.
             scale_values: Should the values be scaled through multiplication by 100?
             use_seps: Whether to include thousands separators.
+            min_sep_threshold: Number of integer digits required beyond the final
+                three before separators are inserted. Defaults to `1`, so grouping
+                starts at four digits (`1,000`).
             accounting: Whether to use accounting-style negatives.
             pattern: Output pattern containing `{x}` placeholder.
             sep_mark: Thousands separator character.
@@ -672,6 +686,7 @@ class TypTable:
                     drop_trailing_dec_mark=drop_trailing_dec_mark,
                     scale_values=scale_values,
                     use_seps=use_seps,
+                    min_sep_threshold=min_sep_threshold,
                     accounting=accounting,
                     pattern=pattern,
                     sep_mark=sep_mark,
@@ -816,6 +831,7 @@ class TypTable:
         decimals: int | None = None,
         drop_trailing_dec_mark: bool = True,
         use_seps: bool = True,
+        min_sep_threshold: int = 1,
         accounting: bool = False,
         scale_by: float = 1,
         compact: bool = False,
@@ -843,6 +859,9 @@ class TypTable:
                 (e.g. 0 for JPY and 3 for BHD), or 0 if no exponent is defined.
             drop_trailing_dec_mark: Whether to remove dangling decimal marks.
             use_seps: Whether to include thousands separators.
+            min_sep_threshold: Number of integer digits required beyond the final
+                three before separators are inserted. Defaults to `1`, so grouping
+                starts at four digits (`1,000`).
             accounting: Whether to use accounting style, which wraps negative
                 numbers in parentheses instead of using a minus sign.
             scale_by: Multiplicative scaling factor before formatting.
@@ -867,6 +886,7 @@ class TypTable:
                     decimals=decimals,
                     drop_trailing_dec_mark=drop_trailing_dec_mark,
                     use_seps=use_seps,
+                    min_sep_threshold=min_sep_threshold,
                     accounting=accounting,
                     scale_by=scale_by,
                     compact=compact,
@@ -1077,6 +1097,7 @@ class TypTable:
         drop_trailing_zeros: bool = True,
         drop_trailing_dec_mark: bool = True,
         use_seps: bool = True,
+        min_sep_threshold: int = 1,
         pattern: str = "{x}",
         sep_mark: str = ",",
         dec_mark: str = ".",
@@ -1115,6 +1136,9 @@ class TypTable:
                 marks are not shown.
             use_seps: The `use_seps` option allows for the use of digit group separators.
                 The type of digit group separator is set by `sep_mark`.
+            min_sep_threshold: Number of integer digits required beyond the final
+                three before separators are inserted. Defaults to `1`, so grouping
+                starts at four digits (`1,000`).
             pattern: A formatting pattern that allows for decoration of the formatted value.
                 The formatted value is represented by the `{x}` (which can be used multiple
                 times, if needed) and all other characters will be interpreted as string literals.
@@ -1143,6 +1167,7 @@ class TypTable:
                     drop_trailing_zeros=drop_trailing_zeros,
                     drop_trailing_dec_mark=drop_trailing_dec_mark,
                     use_seps=use_seps,
+                    min_sep_threshold=min_sep_threshold,
                     pattern=pattern,
                     sep_mark=sep_mark,
                     dec_mark=dec_mark,

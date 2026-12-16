@@ -195,6 +195,7 @@ class Numeric(CellFormatter):
     drop_trailing_zeros: bool
     drop_trailing_dec_mark: bool
     use_seps: bool
+    min_sep_threshold: int
     accounting: bool
     scale_by: float
     compact: bool
@@ -221,6 +222,7 @@ class Numeric(CellFormatter):
             drop_trailing_zeros=self.drop_trailing_zeros,
             drop_trailing_dec_mark=self.drop_trailing_dec_mark,
             use_seps=self.use_seps,
+            min_sep_threshold=self.min_sep_threshold,
             sep_mark=self.sep_mark,
             dec_mark=self.dec_mark,
             force_sign=self.force_sign,
@@ -244,6 +246,7 @@ class Integer(CellFormatter):
     """Format integer columns."""
 
     use_seps: bool
+    min_sep_threshold: int
     accounting: bool
     scale_by: float
     compact: bool
@@ -273,6 +276,7 @@ class Percentage(CellFormatter):
     drop_trailing_dec_mark: bool
     scale_values: bool
     use_seps: bool
+    min_sep_threshold: int
     accounting: bool
     pattern: str
     sep_mark: str
@@ -294,6 +298,7 @@ class Percentage(CellFormatter):
             drop_trailing_zeros=self.drop_trailing_zeros,
             drop_trailing_dec_mark=self.drop_trailing_dec_mark,
             use_seps=self.use_seps,
+            min_sep_threshold=self.min_sep_threshold,
             sep_mark=self.sep_mark,
             dec_mark=self.dec_mark,
             force_sign=self.force_sign,
@@ -422,6 +427,7 @@ class Currency(CellFormatter):
     decimals: int | None
     drop_trailing_dec_mark: bool
     use_seps: bool
+    min_sep_threshold: int
     accounting: bool
     scale_by: float
     compact: bool
@@ -462,6 +468,7 @@ class Currency(CellFormatter):
                 drop_trailing_zeros=False,
                 drop_trailing_dec_mark=self.drop_trailing_dec_mark,
                 use_seps=self.use_seps,
+                min_sep_threshold=self.min_sep_threshold,
                 sep_mark=self.sep_mark,
                 dec_mark=self.dec_mark,
                 force_sign=self.force_sign,
@@ -706,6 +713,7 @@ class Bytes(CellFormatter):
     drop_trailing_zeros: bool = True
     drop_trailing_dec_mark: bool = True
     use_seps: bool = True
+    min_sep_threshold: int = 1
     pattern: str = "{x}"
     sep_mark: str = ","
     dec_mark: str = "."
@@ -767,6 +775,7 @@ class Bytes(CellFormatter):
                 drop_trailing_zeros=self.drop_trailing_zeros,
                 drop_trailing_dec_mark=self.drop_trailing_dec_mark,
                 use_seps=self.use_seps,
+                min_sep_threshold=self.min_sep_threshold,
                 sep_mark=self.sep_mark,
                 dec_mark=self.dec_mark,
                 force_sign=self.force_sign,

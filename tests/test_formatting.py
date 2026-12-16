@@ -4,7 +4,7 @@ from inline_snapshot import external
 from narwhals import selectors as ncs
 
 from typ_tables import TypTable
-from typ_tables._formats._numeric import format_number_fixed_decimals
+from typ_tables._formats._numeric import format_number_fixed_decimals, insert_group_seps
 
 
 class TestSubMissing:
@@ -269,6 +269,114 @@ class TestNumericHelpers:
         result = format_number_fixed_decimals(value, decimals=decimals, drop_trailing_zeros=True)
 
         assert result == expected
+
+    def test_insert_group_seps_sizes_and_threshold(self):
+        assert insert_group_seps("1234567", ",") == "1,234,567"
+        assert insert_group_seps("1234567", ",", group_sizes=(3, 2)) == "12,34,567"
+        assert insert_group_seps("1234", ",", min_sep_threshold=2) == "1234"
+
+
+class TestMinSepThreshold:
+    @pytest.mark.parametrize(
+        ("threshold", "value", "expected"),
+        [
+            (1, 123, "123"),
+            (1, 1234, "1,234"),
+            (1, 123456, "123,456"),
+            (2, 1234, "1234"),
+            (2, 12345, "12,345"),
+            (2, 123456, "123,456"),
+            (3, 12345, "12345"),
+            (3, 123456, "123,456"),
+        ],
+    )
+    def test_number_boundaries(self, table_check, threshold, value, expected):
+        df = pl.DataFrame({"n": [value]})
+        result = (
+            # pyrefly: ignore [bad-argument-type]
+            TypTable(df).fmt_number(columns="n", decimals=0, min_sep_threshold=threshold).to_typst()
+        )
+
+        assert f"[{expected}]" in result
+        assert len(table_check(result)) == 0
+
+    @pytest.mark.parametrize(("threshold", "expected"), [(2, "12,345"), (3, "12345")])
+    def test_number_n_sigfig_threshold(self, table_check, threshold, expected):
+        df = pl.DataFrame({"n": [12345]})
+        result = (
+            # pyrefly: ignore [bad-argument-type]
+            TypTable(df).fmt_number(columns="n", n_sigfig=5, min_sep_threshold=threshold).to_typst()
+        )
+
+        assert f"[{expected}]" in result
+        assert len(table_check(result)) == 0
+
+    def test_use_seps_false_wins(self, table_check):
+        df = pl.DataFrame({"n": [123456]})
+        result = (
+            # pyrefly: ignore [bad-argument-type]
+            TypTable(df)
+            .fmt_number(columns="n", decimals=0, use_seps=False, min_sep_threshold=1)
+            .to_typst()
+        )
+
+        assert "[123456]" in result
+        assert len(table_check(result)) == 0
+
+    def test_integer(self, table_check):
+        df = pl.DataFrame({"n": [1234, 12345]})
+        table = TypTable(df)  # pyrefly: ignore [bad-argument-type]
+        result = table.fmt_integer(columns="n", min_sep_threshold=2).to_typst()
+
+        assert "[1234]" in result
+        assert "[12,345]" in result
+        assert len(table_check(result)) == 0
+
+    @pytest.mark.parametrize(("threshold", "expected"), [(2, "12,345%"), (3, "12345%")])
+    def test_percentage(self, table_check, threshold, expected):
+        df = pl.DataFrame({"n": [123.45]})
+        result = (
+            # pyrefly: ignore [bad-argument-type]
+            TypTable(df)
+            .fmt_percentage(columns="n", decimals=0, min_sep_threshold=threshold)
+            .to_typst()
+        )
+
+        assert f"[{expected}]" in result
+        assert len(table_check(result)) == 0
+
+    @pytest.mark.parametrize(
+        ("threshold", "expected"),
+        [(2, r"[\$12,345.00]"), (3, r"[\$12345.00]")],
+    )
+    def test_currency(self, table_check, threshold, expected):
+        df = pl.DataFrame({"n": [12345.0]})
+        result = (
+            # pyrefly: ignore [bad-argument-type]
+            TypTable(df)
+            .fmt_currency(columns="n", currency="USD", min_sep_threshold=threshold)
+            .to_typst()
+        )
+
+        assert expected in result
+        assert len(table_check(result)) == 0
+
+    def test_bytes(self, table_check):
+        df = pl.DataFrame({"n": [12345]})
+        table = TypTable(df)  # pyrefly: ignore [bad-argument-type]
+        result = table.fmt_bytes(columns="n", min_sep_threshold=3).to_typst()
+
+        assert "[12.3 kB]" in result
+        assert len(table_check(result)) == 0
+
+    def test_pandas_backend(self, table_check):
+        df = pl.DataFrame({"n": [1234, 12345]}).to_pandas()
+        table = TypTable(df)  # pyrefly: ignore [bad-argument-type]
+        result = table.fmt_number(columns="n", decimals=0, min_sep_threshold=2).to_typst()
+
+        assert "[1234]" in result
+        assert "[12,345]" in result
+        assert len(table_check(result)) == 0
 
 
 def test_numeric_string_column(table_check):
