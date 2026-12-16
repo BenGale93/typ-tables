@@ -541,7 +541,7 @@ class Scientific(CellFormatter[ScientificOptions]):
             if self.drop_trailing_zeros:
                 m_part = m_part.rstrip("0")
             if self.drop_trailing_dec_mark:
-                m_part = m_part.rstrip(".")
+                m_part = m_part.rstrip(options.dec_mark)
 
             if is_positive and self.force_sign_m:
                 m_part = f"+{m_part}"

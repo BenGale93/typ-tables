@@ -422,6 +422,26 @@ class TestMinSepThreshold:
         assert "[12,345]" in result
         assert len(table_check(result)) == 0
 
+    @pytest.mark.parametrize("threshold", [0, -1, 1.5, True, "2"])
+    def test_invalid_threshold(self, threshold):
+        df = pl.DataFrame({"n": [1234]})
+        table = TypTable(df)  # pyrefly: ignore [bad-argument-type]
+
+        with pytest.raises(ValueError, match="must be an integer of 1 or more"):
+            table.fmt_number(columns="n", min_sep_threshold=threshold)
+
+    @pytest.mark.parametrize(
+        "method",
+        ["fmt_number", "fmt_integer", "fmt_percentage", "fmt_currency", "fmt_bytes"],
+    )
+    def test_all_methods_validate_threshold(self, method):
+        df = pl.DataFrame({"n": [1234]})
+        table = TypTable(df)  # pyrefly: ignore [bad-argument-type]
+        kwargs = {"currency": "USD"} if method == "fmt_currency" else {}
+
+        with pytest.raises(ValueError, match="must be an integer of 1 or more"):
+            getattr(table, method)(columns="n", min_sep_threshold=0, **kwargs)
+
 
 def test_numeric_string_column(table_check):
     df = pl.DataFrame({"string": ["stuff", "1.2653"]})
@@ -1178,6 +1198,16 @@ class TestLocaleFormatting:
         ).to_typst()
 
         assert "1.23 · 10#super[3]" in result
+        assert len(table_check(result)) == 0
+
+    def test_scientific_drops_locale_decimal_mark(self, table_check):
+        df = pl.DataFrame({"n": [1000.0]})
+        table = TypTable(df)  # pyrefly: ignore [bad-argument-type]
+        result = table.fmt_scientific(
+            columns="n", decimals=2, drop_trailing_zeros=True, locale="de-DE"
+        ).to_typst()
+
+        assert "[1 · 10#super[3]]" in result
         assert len(table_check(result)) == 0
 
     def test_bytes_locale(self, table_check):

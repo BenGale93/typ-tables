@@ -187,6 +187,16 @@ def resolve_dec_mark(explicit: str | None, locale: Locale | None) -> str:
     return "."
 
 
+def validate_min_sep_threshold(value: object) -> int | None:
+    """Validate an explicit minimum separator threshold argument."""
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        msg = f"The `min_sep_threshold=` value must be an integer of 1 or more, not {value!r}."
+        raise ValueError(msg)
+    return value
+
+
 def resolve_min_sep_threshold(explicit: int | None, locale: Locale | None) -> int:
     """Resolve the grouping threshold from explicit argument, locale, or default."""
     if explicit is not None:
