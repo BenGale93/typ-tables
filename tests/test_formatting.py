@@ -4,7 +4,11 @@ from inline_snapshot import external
 from narwhals import selectors as ncs
 
 from typ_tables import TypTable
-from typ_tables._formats._numeric import format_number_fixed_decimals, insert_group_seps
+from typ_tables._formats._numeric import (
+    format_number_fixed_decimals,
+    format_number_n_sigfig,
+    insert_group_seps,
+)
 
 
 class TestSubMissing:
@@ -270,11 +274,50 @@ class TestNumericHelpers:
 
         assert result == expected
 
-    def test_insert_group_seps_sizes_and_threshold(self):
-        assert insert_group_seps("1234567", ",") == "1,234,567"
+    @pytest.mark.parametrize(
+        ("integer_part", "min_sep_threshold", "expected"),
+        [
+            ("123", 1, "123"),
+            ("1234", 1, "1,234"),
+            ("12345", 1, "12,345"),
+            ("123456", 1, "123,456"),
+            ("1234", 2, "1234"),
+            ("12345", 2, "12,345"),
+            ("12345", 3, "12345"),
+            ("123456", 3, "123,456"),
+        ],
+    )
+    def test_insert_group_seps_boundaries(self, integer_part, min_sep_threshold, expected):
+        assert insert_group_seps(integer_part, ",", min_sep_threshold=min_sep_threshold) == expected
+
+    def test_insert_group_seps_group_sizes_and_overrides(self):
+        assert insert_group_seps("123", ",", group_sizes=(3, 2)) == "123"
+        assert insert_group_seps("1234", ",", group_sizes=(3, 2)) == "1,234"
+        assert insert_group_seps("12345", ",", group_sizes=(3, 2)) == "12,345"
+        assert insert_group_seps("123456", ",", group_sizes=(3, 2)) == "1,23,456"
         assert insert_group_seps("1234567", ",", group_sizes=(3, 2)) == "12,34,567"
-        assert insert_group_seps("1234", ",", min_sep_threshold=2) == "1234"
         assert insert_group_seps("1234", ",", group_sizes=()) == "1234"
+        assert insert_group_seps("1234567", ",", use_seps=False) == "1234567"
+        assert (
+            insert_group_seps(
+                "1234567", ",", use_seps=False, min_sep_threshold=0, group_sizes=(3, 2)
+            )
+            == "1234567"
+        )
+
+    def test_grouping_configuration_applies_to_both_number_paths(self):
+        assert format_number_fixed_decimals(1234567, decimals=0, group_sizes=(3, 2)) == "12,34,567"
+        assert format_number_n_sigfig(1234567, n_sigfig=7, group_sizes=(3, 2)) == "12,34,567"
+        assert format_number_fixed_decimals(1234567, decimals=0, group_sizes=()) == "1234567"
+        assert format_number_n_sigfig(1234567, n_sigfig=7, group_sizes=()) == "1234567"
+        assert (
+            format_number_fixed_decimals(1234567, decimals=0, use_seps=False, group_sizes=(3, 2))
+            == "1234567"
+        )
+        assert (
+            format_number_n_sigfig(1234567, n_sigfig=7, use_seps=False, group_sizes=(3, 2))
+            == "1234567"
+        )
 
 
 class TestMinSepThreshold:
