@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+* Locale support via `TypTable(df, locale=...)` and `tab_options(locale=...)`,
+  with per-call `locale=` overrides on `fmt_number`, `fmt_integer`,
+  `fmt_percentage`, `fmt_scientific`, `fmt_engineering`, `fmt_currency`, and
+  `fmt_bytes`. Locale data controls decimal and grouping marks, grouping widths
+  and thresholds, percentage and currency placement/spacing/accounting,
+  scientific exponent symbols, and byte unit spacing. Explicit formatter
+  arguments take precedence over locale values. Without a locale, output is
+  unchanged and the host OS locale is never read. Date/time locale conventions
+  are not included yet.
+* `min_sep_threshold=` on `fmt_number`, `fmt_integer`, `fmt_percentage`,
+  `fmt_currency`, and `fmt_bytes` to control how many integer digits are needed
+  before digit-group separators appear. The default `1` preserves existing
+  grouping from four digits; `2` starts grouping at five digits.
 * `TypTable.summary_rows()` and `TypTable.grand_summary_rows()` for computed
   per-group and table-wide aggregate rows. Values are computed from the source
   data with Narwhals expressions, inherit column-scoped formatters, and render

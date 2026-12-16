@@ -98,7 +98,11 @@ class TypTable:
             rowname_col: Optional column used as row labels (stub column).
             groupname_col: Optional column used to group rows.
             locale: Optional locale identifier used as the table-level formatting
-                locale, such as `"en-US"` or `"de-DE"`.
+                locale, such as `"en-US"` or `"de-DE"`. Identifiers are matched
+                case-insensitively and `_` is accepted in place of `-`. When unset,
+                existing formatting defaults are preserved; the host OS locale is
+                never read. Date and time formatting does not yet use locale
+                conventions.
 
         Raises:
             ValueError: If `df` has zero columns.
@@ -571,7 +575,8 @@ class TypTable:
             sep_mark: Thousands separator character. Defaults to the locale's group
                 mark, or `,` without a locale.
             force_sign: Whether to always show explicit sign symbols.
-            locale: Optional locale override for this formatting call.
+            locale: Optional locale override for this formatting call. Defaults to
+                the table-level locale.
 
         Returns:
             The current table instance for chaining.
@@ -632,7 +637,8 @@ class TypTable:
             sep_mark: Thousands separator character. Defaults to the locale's group
                 mark, or `,` without a locale.
             force_sign: Whether to always show explicit sign symbols.
-            locale: Optional locale override for this formatting call.
+            locale: Optional locale override for this formatting call. Defaults to
+                the table-level locale.
 
         Returns:
             The current table instance for chaining.
@@ -702,7 +708,8 @@ class TypTable:
             incl_space: An option for whether to include a space between the
                 value and the percent sign. Defaults to the locale's spacing, or
                 `False`.
-            locale: Optional locale override for this formatting call.
+            locale: Optional locale override for this formatting call. Defaults to
+                the table-level locale.
 
         Returns:
             The current table instance for chaining.
@@ -768,7 +775,8 @@ class TypTable:
                 the mantissa (first component)?
             force_sign_n: Should the plus sign be shown for positive values of
                 the exponent (second component)?
-            locale: Optional locale override for this formatting call.
+            locale: Optional locale override for this formatting call. Defaults to
+                the table-level locale.
 
         Returns:
             The current table instance for chaining.
@@ -835,7 +843,8 @@ class TypTable:
                 the mantissa (first component)?
             force_sign_n: Should the plus sign be shown for positive values of
                 the exponent (second component)?
-            locale: Optional locale override for this formatting call.
+            locale: Optional locale override for this formatting call. Defaults to
+                the table-level locale.
 
         Returns:
             The current table instance for chaining.
@@ -920,7 +929,8 @@ class TypTable:
             incl_space: An option for whether to include a space between the
                 value and the currency sign. Defaults to the locale's currency
                 spacing, or `False`.
-            locale: Optional locale override for this formatting call.
+            locale: Optional locale override for this formatting call. Defaults to
+                the table-level locale.
 
         Returns:
             The current table instance for chaining.
@@ -1201,7 +1211,8 @@ class TypTable:
                 The default is `False`, where only negative numbers will display a minus sign.
             incl_space: An option for whether to include a space between the value and the
                 unit symbol. Defaults to the locale's byte spacing, or `True`.
-            locale: Optional locale override for this formatting call.
+            locale: Optional locale override for this formatting call. Defaults to
+                the table-level locale.
 
         Returns:
             The current table instance for chaining.
@@ -1459,8 +1470,9 @@ class TypTable:
 
         Args:
             column_labels_hidden: An option to hide the column labels.
-            locale: Optional locale identifier for table-level formatting. Passing
-                `None` preserves the current locale.
+            locale: Optional locale identifier for table-level formatting. Overrides
+                any locale set in the constructor; passing `None` preserves the
+                current locale.
 
         Returns:
             The current table instance for chaining.

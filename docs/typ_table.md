@@ -82,6 +82,35 @@ typst = (
 
 ::: typ_tables.TypTable.fmt_bytes
 
+## Locales
+
+Locale conventions can be set for the whole table with
+`TypTable(df, locale="de-DE")` or `tab_options(locale="de-DE")`, and overridden
+for a single formatting call with `locale=`. Locale identifiers are matched
+case-insensitively and accept `_` in place of `-`, for example `"en_gb"`.
+
+Locale defaults affect `fmt_number`, `fmt_integer`, `fmt_percentage`,
+`fmt_scientific`, `fmt_engineering`, `fmt_currency`, and `fmt_bytes`. They
+control decimal and grouping marks, grouping widths and thresholds, percentage
+and currency placement and spacing, accounting negatives, scientific exponent
+symbols, and byte unit spacing. Date and time localization is not covered yet.
+
+Explicit formatter arguments take precedence over the locale, and a per-call
+`locale=` takes precedence over the table-level locale:
+
+```python
+typst = (
+    TypTable(df, locale="de-DE")
+    .fmt_number(columns="revenue", decimals=2)
+    .fmt_integer(columns="units", locale="en-IN")
+    .to_typst()
+)
+```
+
+Without a locale, formatting keeps the existing defaults exactly and the host
+OS locale is never read. Passing `locale=None` to `tab_options()` preserves the
+current table locale.
+
 ## Modifying Columns
 
 ::: typ_tables.TypTable.cols_align
