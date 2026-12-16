@@ -348,6 +348,8 @@ class LocRowGroup:
     `None` selects every row group. A scalar selects the matching group key
     (matching its original type when possible), and a list selects all matching
     keys in the list. Use `[None]` to select a group whose key is missing.
+    Tuple-valued keys must be wrapped in a list, for example
+    `group=[("North", 2024)]`; a bare tuple selects its elements separately.
     """
 
     def _apply_style(
@@ -525,7 +527,9 @@ class LocSummary:
 
     `None` selects all groups. Use `[None]` to select a group whose key is
     missing. Unknown keys are ignored. Strings and bytes are treated as scalar
-    keys rather than sequences.
+    keys rather than sequences. Tuple-valued keys must be wrapped in a list,
+    for example `groups=[("North", 2024)]`; a bare tuple selects its elements
+    separately.
     """
     columns: ColumnSelector | None = None
     """Columns whose summary cells should be selected."""
@@ -580,7 +584,9 @@ class LocSummaryStub:
 
     `None` selects all groups. Use `[None]` to select a group whose key is
     missing. Unknown keys are ignored. Strings and bytes are treated as scalar
-    keys rather than sequences.
+    keys rather than sequences. Tuple-valued keys must be wrapped in a list,
+    for example `groups=[("North", 2024)]`; a bare tuple selects its elements
+    separately.
     """
     rows: SummaryRowSelector = None
     """Summary rows selected by label or position. `None` selects all rows."""

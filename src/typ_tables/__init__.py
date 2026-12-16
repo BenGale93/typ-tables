@@ -254,7 +254,10 @@ class TypTable:
                 dates, and strings remain distinct. `None` summarises every
                 group; pass `[None]` to target a missing group key. Unknown
                 keys are ignored. Strings and bytes are treated as scalar keys
-                rather than sequences.
+                rather than sequences. Tuple-valued keys must be wrapped in a
+                list to select a single key, for example
+                `groups=[("North", 2024)]`; a bare tuple such as
+                `groups=("North", 2024)` selects two separate keys.
             side: Place summary rows at the `"bottom"` or `"top"` of each
                 group.
             missing_text: Text rendered in columns not produced by an

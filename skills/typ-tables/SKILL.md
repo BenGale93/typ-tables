@@ -128,7 +128,10 @@ ignored for summary rows. Columns not produced by an expression, or whose
 aggregate is missing, render as `missing_text=` (default `"—"`), which takes
 precedence over `sub_missing()`. `groups=` accepts original group key values
 (not just strings); `None` selects every group, `[None]` selects a missing-key
-group, and unknown keys are ignored. Both methods accept `side="top"` or
+group, and unknown keys are ignored. Strings and bytes are scalar group keys, but
+tuple-valued keys must be wrapped in a list: `groups=[("North", 2024)]` selects
+that single tuple key, while `groups=("North", 2024)` selects two separate keys.
+Both methods accept `side="top"` or
 `side="bottom"` (default). When no `rowname_col=` is set, grand summaries add
 an unlabelled stub column for their labels. Missing group labels render as
 `"—"` consistently across backends.

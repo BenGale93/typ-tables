@@ -33,7 +33,8 @@ def normalize_group_selector(
     """Normalize a scalar or sequence of selected group keys.
 
     Strings and bytes are treated as scalar keys rather than sequences of
-    characters/bytes.
+    characters/bytes. Tuples are sequences and are therefore split into
+    separate keys; wrap a tuple-valued key in a list to select it as one key.
     """
     if groups is None:
         return None
