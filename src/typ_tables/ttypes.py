@@ -94,3 +94,9 @@ TfStyle = t.Literal[
 
 BytesStyle = t.Literal["decimal", "binary"]
 """Named byte-size formatting standard."""
+
+FractionAccuracy = t.Literal["low", "med", "high"] | int
+"""Fraction accuracy: a keyword preset or a fixed positive denominator."""
+
+FractionLayout = t.Literal["inline", "diagonal"]
+"""Mixed-fraction layout style."""

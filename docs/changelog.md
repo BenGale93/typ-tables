@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+* `fmt_fraction()` for formatting numeric values as mixed fractions such as
+  `"2 1/2"`. It supports `"low"`, `"med"`, and `"high"` accuracy presets or a
+  fixed positive denominator with optional GCD simplification, `"inline"` and
+  Typst typeset `"diagonal"` layouts, grouping separators (`use_seps`,
+  `min_sep_threshold`, `sep_mark`), `pattern`, and locale-aware grouping.
 * `DataFrameLike`, a public protocol for annotating helper functions that pass
   DataFrames to `TypTable`.
 * Locale support via `TypTable(df, locale=...)` and `tab_options(locale=...)`,

@@ -10,6 +10,20 @@ def str_detect(string: str, pattern: str) -> bool:
     return bool(re.match(pattern, string))
 
 
+def round_rhu(x: float, digits: int = 0) -> float:
+    """Round a number using Round-Half-Up (away from zero) semantics.
+
+    The absolute value is rounded and the original sign is restored, matching
+    Great Tables' `_round_rhu` helper. This makes halves round away from zero,
+    for example `2.5` becomes `3` and `-2.5` becomes `-3`.
+    """
+    z = abs(float(x)) * 10**digits
+    z += 0.5 + math.sqrt(2.220446049250313e-16)
+    z = math.trunc(z)
+    z /= 10**digits
+    return -z if x < 0 and z != 0 else z
+
+
 def remove_minus(string: str) -> str:
     return string.replace("-", "")
 
