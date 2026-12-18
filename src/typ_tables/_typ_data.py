@@ -20,7 +20,7 @@ from typ_tables._rendering.table import Footer
 from typ_tables._spanners import Spanners
 from typ_tables._stub import Stub, normalize_group_selector
 from typ_tables._style import DefaultStyles, Sides, StyleHolder
-from typ_tables._summary import SummaryRow, SummarySpec, is_missing_value
+from typ_tables._summary import SummaryRow, SummarySpec, is_missing_value, is_null_value
 
 
 @dataclass
@@ -719,6 +719,7 @@ class TypData:
     ) -> list[Cell]:
         """Build a single data row."""
         body_cells = []
+        schema = data.schema
         for col in columns:
             if col.col_type == "stub":
                 default_style = self.default_styles.stub_cell
@@ -727,7 +728,12 @@ class TypData:
             body_cell_style = default_style | cell_styles.get(
                 _locators.CellPos(row=row_idx, column=col.var)
             )
-            cell_content = None if col.var == SUMMARY_STUB else data[row_idx][col.var].item()
+            if col.var == SUMMARY_STUB:
+                cell_content = None
+            else:
+                cell_content = data[row_idx][col.var].item()
+                if is_null_value(cell_content, include_numeric_nan=schema[col.var] == nw.String):
+                    cell_content = None
             body_cells.append(
                 Cell(
                     Content(cell_content, text_style=body_cell_style.text),

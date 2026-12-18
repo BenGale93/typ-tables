@@ -45,6 +45,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+* Nullable pandas missing values no longer leak into rendered cells as `<NA>`,
+  including after cell formatting, and remain replaceable with `sub_missing`.
 * `TypTable` now type-checks when passed Polars, pandas, and other
   Narwhals-compatible DataFrames under Pyrefly strict mode, without per-call
   suppressions. Runtime behavior is unchanged.

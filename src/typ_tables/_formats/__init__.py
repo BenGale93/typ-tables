@@ -19,6 +19,7 @@ from typ_tables._escape import formatted
 from typ_tables._formats import _datetime, _numeric
 from typ_tables._formats._fractions_data import _lookup_fraction
 from typ_tables._formats._numeric import NumericSubConfig
+from typ_tables._summary import is_null_value
 
 
 class FormatFn(t.Protocol):
@@ -127,7 +128,9 @@ def _format_by_cell(
         new_col = nw.new_series(
             name=col,
             values=[
-                fmt_value(value) if i in unique_rows else (None if value is None else str(value))
+                fmt_value(None if is_null_value(value) else value)
+                if i in unique_rows
+                else (None if is_null_value(value) else str(value))
                 for i, value in enumerate(data[col])
             ],
             backend=data.implementation,
