@@ -22,6 +22,30 @@ class TestLocaleData:
         with pytest.raises(ValueError, match=r"'TST' is not a recognised currency code"):
             _locale.get_currency_str("TST")
 
+    @pytest.mark.parametrize(
+        ("currency", "symbol", "exponent"),
+        [
+            ("LSL", "M", 2),
+            ("BOB", "Bs", 2),
+            ("PKR", "Rs", 2),
+            ("UZS", "so\u02bbm", 2),
+            ("BGN", "лв", 2),
+            ("CRC", "₡", 2),
+            ("BYN", "Br", 2),
+            ("MRU", "UM", 2),
+            ("STN", "Db", 2),
+            ("VES", "Bs.S", 2),
+        ],
+    )
+    def test_currency_data(self, currency, symbol, exponent):
+        assert _locale.get_currency_str(currency) == symbol
+        assert _locale.get_currency_exponent(currency) == exponent
+
+    def test_bgn_symbol_has_no_zero_width_character(self):
+        bgn = _locale.get_currency_str("BGN")
+
+        assert not any(char in bgn for char in "\u200b\u200c\u200d\ufeff")
+
 
 class TestLocaleResolution:
     def test_en_us(self):

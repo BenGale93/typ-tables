@@ -45,6 +45,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+* Currency symbols and data now match Great Tables and current ISO 4217 codes:
+  `LSL`, `BOB`, `PKR`, `UZS`, and `BGN` symbols were corrected, and the `BYN`,
+  `MRU`, `STN`, and `VES` currencies were added.
 * `fmt_date` and `fmt_datetime` preset date styles now zero-pad years below 1000
   (for example `0001-02-03`), including `year`, `year.mn.day`, `year_week`, and
   `year_quarter`.
