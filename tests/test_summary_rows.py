@@ -7,38 +7,8 @@ import pytest
 from inline_snapshot import external
 from narwhals import selectors as ncs
 
-from typ_tables import TypTable, _locators, _summary, locators, style
+from typ_tables import TypTable, _locators, locators, style
 from typ_tables._stub import GroupRowInfo
-
-
-class TestIsMissingValue:
-    def test_missing_values(self):
-        assert _summary.is_missing_value(None)
-        assert _summary.is_missing_value(float("nan"))
-        assert _summary.is_missing_value(pd.NA)
-        assert _summary.is_missing_value(pd.NaT)
-
-    def test_non_missing_values(self):
-        assert not _summary.is_missing_value("a")
-        assert not _summary.is_missing_value(date(2024, 1, 1))
-
-
-class TestIsNullValue:
-    def test_null_values(self):
-        assert _summary.is_null_value(None)
-        assert _summary.is_null_value(pd.NA)
-        assert _summary.is_null_value(pd.NaT)
-
-    def test_numeric_non_finite_values_are_not_null(self):
-        assert not _summary.is_null_value(float("nan"))
-        assert not _summary.is_null_value(float("inf"))
-        assert _summary.is_null_value(float("nan"), include_numeric_nan=True)
-        assert not _summary.is_null_value(float("inf"), include_numeric_nan=True)
-
-    def test_non_missing_values(self):
-        assert not _summary.is_null_value("a")
-        assert not _summary.is_null_value(date(2024, 1, 1))
-        assert not _summary.is_null_value(1)
 
 
 class TestGroupRowInfoName:

@@ -100,6 +100,67 @@ class TestPandasMissingValues:
         assert result.count(self.empty_cell) == 1
         assert len(table_check(result)) == 0
 
+    @pytest.mark.parametrize(
+        ("values", "dtype"),
+        [
+            ([1, None], "Int64"),
+            ([1.5, None], "Float64"),
+            ([True, None], "boolean"),
+            (["x", None], "string"),
+            (["x", None], "category"),
+        ],
+        ids=["int", "float", "boolean", "string", "category"],
+    )
+    def test_pandas_nullable_missing_with_sub_missing(self, table_check, values, dtype) -> None:
+        df = pd.DataFrame({"a": pd.Series(values, dtype=dtype)})
+
+        result = TypTable(df).sub_missing(missing_text="Missing").to_typst()
+
+        assert "[Missing]" in result
+        assert r"\<NA\>" not in result
+        assert "[None]" not in result
+        assert "[nan]" not in result
+        assert result.count("[Missing]") == 1
+        assert len(table_check(result)) == 0
+
+    def test_object_string_nan_formatted_then_sub_missing(self, table_check) -> None:
+        df = pd.DataFrame({"a": pd.Series(["1.567", np.nan], dtype=object)})
+
+        result = (
+            TypTable(df)
+            .fmt_number(columns="a", decimals=1)
+            .sub_missing(missing_text="Missing")
+            .to_typst()
+        )
+
+        assert "[1.6]" in result
+        assert "[Missing]" in result
+        assert "[nan]" not in result
+        assert len(table_check(result)) == 0
+
+
+class TestNumpyScalars:
+    def test_numpy_integer_and_float32_scalars_in_numeric_formatters(self, table_check) -> None:
+        df = pd.DataFrame(
+            {
+                "int": pd.Series([np.int64(1234), np.int32(-5)], dtype=object),
+                "float": pd.Series([np.float32(1.567), np.float32(2.5)], dtype=object),
+            }
+        )
+
+        result = (
+            TypTable(df)
+            .fmt_integer(columns="int")
+            .fmt_number(columns="float", decimals=1)
+            .to_typst()
+        )
+
+        assert "[1,234]" in result
+        assert "[-5]" in result
+        assert "[1.6]" in result
+        assert "[2.5]" in result
+        assert len(table_check(result)) == 0
+
 
 class TestColumnIndex:
     def test_fmt_number_by_column_index(self, table_check, column_selector_data) -> None:

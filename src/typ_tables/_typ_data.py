@@ -17,10 +17,11 @@ from typ_tables._gutter import Gutters
 from typ_tables._location import resolve_columns
 from typ_tables._rendering import Cell, Content, Figure, Header, Renderable
 from typ_tables._rendering.table import Footer
+from typ_tables._scalars import is_missing_value, is_null_value, normalize_scalar
 from typ_tables._spanners import Spanners
 from typ_tables._stub import Stub, normalize_group_selector
 from typ_tables._style import DefaultStyles, Sides, StyleHolder
-from typ_tables._summary import SummaryRow, SummarySpec, is_missing_value, is_null_value
+from typ_tables._summary import SummaryRow, SummarySpec
 
 
 @dataclass
@@ -732,7 +733,7 @@ class TypData:
             if col.var == SUMMARY_STUB:
                 cell_content = None
             else:
-                cell_content = data[row_idx][col.var].item()
+                cell_content = normalize_scalar(data[row_idx][col.var].item())
                 if is_null_value(
                     cell_content, include_numeric_nan=not schema[col.var].is_numeric()
                 ):
@@ -774,7 +775,7 @@ class TypData:
                 cell_style = default_style | style_index.body.get(
                     (row.kind, row.group_id, row.position, col.var), StyleHolder()
                 )
-                content = t.cast("str | Typst | None", row.values.get(col.var, row.missing_text))
+                content = row.values.get(col.var, row.missing_text)
             body_cells.append(
                 Cell(
                     Content(content, text_style=cell_style.text),

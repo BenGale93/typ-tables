@@ -48,6 +48,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Nullable, object-string, and categorical pandas missing values no longer leak
   into rendered cells as `<NA>` or `nan`, including after cell formatting, and
   remain replaceable with `sub_missing`.
+* `fmt_tf()` now accepts NumPy boolean scalars and pandas nullable boolean
+  columns, including `na_val` handling for missing values. Numeric formatters
+  normalise NumPy integer and floating scalars instead of stringifying them.
 * `TypTable` now type-checks when passed Polars, pandas, and other
   Narwhals-compatible DataFrames under Pyrefly strict mode, without per-call
   suppressions. Runtime behavior is unchanged.

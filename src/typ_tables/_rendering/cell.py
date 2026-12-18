@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field, fields
 
-from typ_tables._escape import Typst, escape_value
+from typ_tables._escape import escape_value
 from typ_tables._style import CellStyleForCell, TextStyleForCell
 
 
@@ -16,7 +16,7 @@ def _to_typst(v: object, *, wrap: bool = False) -> object:
 
 @dataclass
 class Content:
-    value: str | Typst | None
+    value: object | None
     text_style: TextStyleForCell = field(default_factory=TextStyleForCell)
 
     def __str__(self) -> str:

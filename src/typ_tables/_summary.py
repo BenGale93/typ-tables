@@ -1,6 +1,5 @@
 """Summary row definitions and computed row metadata."""
 
-import numbers
 import typing as t
 from dataclasses import dataclass
 
@@ -71,46 +70,3 @@ class SummaryRow:
     side: Side
     group_id: ttypes.GroupKey | None = None
     position: int = 0
-
-
-def is_missing_value(value: object) -> bool:
-    """Return whether a scalar value should be treated as missing.
-
-    Handles `None`, NaN, NaT, and `pd.NA`-like values without depending on a
-    specific backend.
-
-    Args:
-        value: Scalar value to inspect.
-
-    Returns:
-        `True` for missing scalar values, otherwise `False`.
-    """
-    if value is None:
-        return True
-    try:
-        if value != value:  # noqa: PLR0124
-            return True
-    except (TypeError, ValueError):
-        return True
-    return False
-
-
-def is_null_value(value: object, *, include_numeric_nan: bool = False) -> bool:
-    """Return whether a scalar is null, with explicit handling for numeric NaN.
-
-    Numeric NaN remains available to formatters by default, since they handle
-    non-finite values explicitly. Backend null scalars such as `pd.NA` and `NaT`
-    are detected without importing a specific DataFrame backend.
-
-    Args:
-        value: Scalar value to inspect.
-        include_numeric_nan: Whether numeric NaN should count as null. This is
-            useful for non-numeric columns, where some backends represent
-            missing values as a raw floating-point NaN.
-
-    Returns:
-        `True` for null-like scalars, otherwise `False`.
-    """
-    if isinstance(value, numbers.Number):
-        return include_numeric_nan and is_missing_value(value)
-    return is_missing_value(value)
