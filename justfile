@@ -1,5 +1,3 @@
-set dotenv-required
-
 default: lint type_check test
 
 alias t := test
