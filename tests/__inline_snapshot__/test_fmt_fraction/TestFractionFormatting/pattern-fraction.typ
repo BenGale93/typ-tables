@@ -6,7 +6,7 @@
   [#table.cell(stroke: (bottom: 0.6pt))[1/2 cups]], [#table.cell(stroke: (bottom: 0.6pt))[-3 cups]],
   [#table.cell(stroke: (bottom: 0.6pt))[1 1/4 cups]], [#table.cell(stroke: (bottom: 0.6pt))[0 cups]],
   [#table.cell(stroke: (bottom: 0.6pt))[3 3/4 cups]], [#table.cell(stroke: (bottom: 0.6pt))[2 cups]],
-  [#table.cell(stroke: (bottom: 0.6pt))[1/3 cups]], [#table.cell(stroke: (bottom: 0.6pt))[1 cups]],
+  [#table.cell(stroke: (bottom: 0.6pt))[3 1/7 cups]], [#table.cell(stroke: (bottom: 0.6pt))[1 cups]],
   [#table.cell(stroke: (bottom: 0.6pt))[0 cups]], [#table.cell(stroke: (bottom: 0.6pt))[250 cups]],
   [#table.cell(stroke: (bottom: 0.6pt))[5 cups]], [#table.cell(stroke: (bottom: 0.6pt))[10 cups]],
   [#table.cell(stroke: (bottom: 0.6pt))[-1 1/2 cups]], [#table.cell(stroke: (bottom: 0.6pt))[-5 cups]],

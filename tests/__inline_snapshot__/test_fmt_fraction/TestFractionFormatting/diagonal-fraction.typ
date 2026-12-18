@@ -6,7 +6,7 @@
   [#table.cell(stroke: (bottom: 0.6pt))[#super[1]⁄#sub[2]]], [#table.cell(stroke: (bottom: 0.6pt))[-3]],
   [#table.cell(stroke: (bottom: 0.6pt))[1 #super[1]⁄#sub[4]]], [#table.cell(stroke: (bottom: 0.6pt))[0]],
   [#table.cell(stroke: (bottom: 0.6pt))[3 #super[3]⁄#sub[4]]], [#table.cell(stroke: (bottom: 0.6pt))[2]],
-  [#table.cell(stroke: (bottom: 0.6pt))[#super[1]⁄#sub[3]]], [#table.cell(stroke: (bottom: 0.6pt))[1]],
+  [#table.cell(stroke: (bottom: 0.6pt))[3 #super[1]⁄#sub[7]]], [#table.cell(stroke: (bottom: 0.6pt))[1]],
   [#table.cell(stroke: (bottom: 0.6pt))[0]], [#table.cell(stroke: (bottom: 0.6pt))[250]],
   [#table.cell(stroke: (bottom: 0.6pt))[5]], [#table.cell(stroke: (bottom: 0.6pt))[10]],
   [#table.cell(stroke: (bottom: 0.6pt))[-1 #super[1]⁄#sub[2]]], [#table.cell(stroke: (bottom: 0.6pt))[-5]],

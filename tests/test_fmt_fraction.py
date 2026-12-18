@@ -48,7 +48,7 @@ class TestFractionFormatting:
                     0.5,
                     1.25,
                     3.75,
-                    0.333,
+                    3.14159,
                     0.0,
                     5.0,
                     -1.5,
@@ -209,17 +209,17 @@ class TestFractionRules:
 
 class TestFractionLocale:
     @pytest.mark.parametrize(
-        ("locale", "expected"),
+        ("locale", "value", "expected"),
         [
-            ("en-US", "1,234 1/2"),
-            ("de-DE", "1.234 1/2"),
-            ("fr-FR", "1\u202f234 1/2"),
-            ("en-IN", "1,234 1/2"),
+            ("en-US", 1234.5, "1,234 1/2"),
+            ("de-DE", 1234.5, "1.234 1/2"),
+            ("fr-FR", 1234.5, "1\u202f234 1/2"),
+            ("en-IN", 1234567.5, "12,34,567 1/2"),
         ],
         ids=["en-us", "de-de", "fr-fr", "en-in"],
     )
-    def test_locale_separators(self, table_check, locale, expected):
-        df = pl.DataFrame({"x": [1234.5]})
+    def test_locale_separators(self, table_check, locale, value, expected):
+        df = pl.DataFrame({"x": [value]})
 
         result = TypTable(df).fmt_fraction(columns="x", locale=locale).to_typst()
 
