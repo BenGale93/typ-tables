@@ -411,8 +411,17 @@ class TestRoundingCarry:
             ("fmt_number", {"compact": True, "decimals": 1}, 999999, "1.0M"),
             ("fmt_number", {"n_sigfig": 3}, 999.9, "1,000"),
             ("fmt_scientific", {"decimals": 2}, 999.9, "1.00 #sym.times 10#super[3]"),
+            ("fmt_scientific", {"decimals": 2}, 9.999, "1.00 #sym.times 10#super[1]"),
+            ("fmt_scientific", {"decimals": 2}, -9.999, "-1.00 #sym.times 10#super[1]"),
+            ("fmt_scientific", {"n_sigfig": 1}, 9.9, "1 #sym.times 10#super[1]"),
             ("fmt_engineering", {"decimals": 2}, 999999, "1.00 #sym.times 10#super[6]"),
             ("fmt_bytes", {"decimals": 2}, 999999, "1 MB"),
+            (
+                "fmt_bytes",
+                {"decimals": 2, "drop_trailing_zeros": False},
+                999999,
+                "1.00 MB",
+            ),
             ("fmt_currency", {"currency": "USD", "compact": True}, 999999, r"\$1.00M"),
         ],
     )
@@ -448,7 +457,18 @@ class TestRoundingCarry:
             ),
             (
                 {
-                    "x": [99.94, 99.95, -999.9, 999.4, 999.5, 999.9, 999.994, 999.995],
+                    "x": [
+                        99.94,
+                        99.95,
+                        -999.9,
+                        999.4,
+                        999.5,
+                        999.9,
+                        999.994,
+                        999.995,
+                        9.999,
+                        -9.999,
+                    ],
                 },
                 [("fmt_scientific", {"columns": "x", "decimals": 2})],
                 external("uuid:rounding-carry-scientific.typ"),

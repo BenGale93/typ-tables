@@ -686,7 +686,9 @@ class Scientific(CellFormatter[ScientificOptions]):
             if is_positive and self.force_sign_m:
                 m_part = f"+{m_part}"
 
-            small_pos = _numeric.has_sci_order_zero(value=value)
+            # Suppress the exponent only when the rounded exponent is still zero;
+            # rounding can carry a value in [1, 10) up to `10.0` (exponent 1).
+            small_pos = _numeric.has_sci_order_zero(value=value) and n_part == "0"
 
             if self.force_sign_n and not _numeric.str_detect(n_part, "-"):
                 n_part = "+" + n_part
