@@ -105,8 +105,8 @@ def is_null_value(value: object, *, include_numeric_nan: bool = False) -> bool:
     Args:
         value: Scalar value to inspect.
         include_numeric_nan: Whether numeric NaN should count as null. This is
-            useful for String columns, where some backends represent missing
-            values as a raw floating-point NaN.
+            useful for non-numeric columns, where some backends represent
+            missing values as a raw floating-point NaN.
 
     Returns:
         `True` for null-like scalars, otherwise `False`.

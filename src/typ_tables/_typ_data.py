@@ -609,6 +609,7 @@ class TypData:
         """
         columns = self.boxhead.get_stub_and_default_columns()
         n_cols = len(columns)
+        schema = data.schema
         cell_styles = self._build_cell_style_index(original_data, columns)
         row_group_styles = self._build_row_group_styles(original_data)
         group_summaries = self._resolve_group_summaries(original_data)
@@ -632,7 +633,7 @@ class TypData:
                     self._summary_rows_for_side(group_rows, "top", columns, summary_style_index)
                 )
 
-            body_cells.append(self._get_data_row(data, i, columns, cell_styles))
+            body_cells.append(self._get_data_row(data, i, columns, cell_styles, schema))
 
             is_last_in_group = (
                 index == len(ordered_index) - 1 or ordered_index[index + 1][1] is not group_info
@@ -716,10 +717,10 @@ class TypData:
         row_idx: int,
         columns: list[ColInfo],
         cell_styles: dict[_locators.CellPos, StyleHolder],
+        schema: nw.Schema,
     ) -> list[Cell]:
         """Build a single data row."""
         body_cells = []
-        schema = data.schema
         for col in columns:
             if col.col_type == "stub":
                 default_style = self.default_styles.stub_cell
@@ -732,7 +733,9 @@ class TypData:
                 cell_content = None
             else:
                 cell_content = data[row_idx][col.var].item()
-                if is_null_value(cell_content, include_numeric_nan=schema[col.var] == nw.String):
+                if is_null_value(
+                    cell_content, include_numeric_nan=not schema[col.var].is_numeric()
+                ):
                     cell_content = None
             body_cells.append(
                 Cell(

@@ -88,8 +88,9 @@ class TestBasic:
             ([1.5, None], "Float64"),
             ([True, None], "boolean"),
             (["x", None], "string"),
+            (["x", None], "category"),
         ],
-        ids=["int", "float", "boolean", "string"],
+        ids=["int", "float", "boolean", "string", "category"],
     )
     def test_to_typst_pandas_nullable_null_values_render_empty(
         self, table_check, values, dtype

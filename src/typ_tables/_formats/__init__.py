@@ -123,16 +123,20 @@ def _format_by_cell(
     fmt_value: t.Callable[[object], str | None],
 ) -> ttypes.Data[IntoDataFrameT]:
     unique_rows = set(rows)
+    schema = data.schema
     new_cols = []
     for col in cols:
+        include_numeric_nan = not schema[col].is_numeric()
+        values: list[str | None] = []
+        for i, value in enumerate(data[col]):
+            is_null = is_null_value(value, include_numeric_nan=include_numeric_nan)
+            if i in unique_rows:
+                values.append(fmt_value(None if is_null else value))
+            else:
+                values.append(None if is_null else str(value))
         new_col = nw.new_series(
             name=col,
-            values=[
-                fmt_value(None if is_null_value(value) else value)
-                if i in unique_rows
-                else (None if is_null_value(value) else str(value))
-                for i, value in enumerate(data[col])
-            ],
+            values=values,
             backend=data.implementation,
         )
         new_cols.append(new_col)

@@ -1,3 +1,5 @@
+import numpy as np
+import pandas as pd
 import polars as pl
 import pytest
 from inline_snapshot import external
@@ -72,6 +74,31 @@ class TestSubMissing:
         warnings = table_check(result)
 
         assert len(warnings) == 0
+
+
+class TestPandasMissingValues:
+    empty_cell = "[#table.cell(stroke: (bottom: 0.6pt))[]]"
+
+    @pytest.mark.parametrize("rows", [None, [0]], ids=["all-rows", "first-row"])
+    def test_object_string_nan_with_numeric_formatter(self, table_check, rows) -> None:
+        df = pd.DataFrame({"a": pd.Series(["1.567", np.nan], dtype=object)})
+
+        result = TypTable(df).fmt_number(columns="a", rows=rows, decimals=1).to_typst()
+
+        assert "[1.6]" in result
+        assert "[nan]" not in result
+        assert result.count(self.empty_cell) == 1
+        assert len(table_check(result)) == 0
+
+    def test_object_string_nan_with_date_formatter(self, table_check) -> None:
+        df = pd.DataFrame({"a": pd.Series(["2020-01-01", np.nan], dtype=object)})
+
+        result = TypTable(df).fmt_date(columns="a").to_typst()
+
+        assert "[2020-01-01]" in result
+        assert "[nan]" not in result
+        assert result.count(self.empty_cell) == 1
+        assert len(table_check(result)) == 0
 
 
 class TestColumnIndex:
