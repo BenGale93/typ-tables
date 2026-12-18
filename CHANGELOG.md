@@ -45,6 +45,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+* `fmt_date` and `fmt_datetime` preset date styles now zero-pad years below 1000
+  (for example `0001-02-03`), including `year`, `year.mn.day`, `year_week`, and
+  `year_quarter`.
 * Nullable, object-string, and categorical pandas missing values no longer leak
   into rendered cells as `<NA>` or `nan`, including after cell formatting, and
   remain replaceable with `sub_missing`.
