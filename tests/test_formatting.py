@@ -888,6 +888,7 @@ def test_engineering(table_check, args, result):
             {"currency": "USD", "use_subunits": False},
             external("uuid:use-subunits-false.typ"),
         ),
+        ({"currency": "UZS"}, external("uuid:currency-uzs.typ")),
     ],
     ids=[
         "default-usd",
@@ -906,6 +907,7 @@ def test_engineering(table_check, args, result):
         "include-space",
         "force-sign-and-currency",
         "use-subunits-false",
+        "uzs",
     ],
 )
 def test_currency(table_check, args, result):
