@@ -70,25 +70,3 @@ class SummaryRow:
     side: Side
     group_id: ttypes.GroupKey | None = None
     position: int = 0
-
-
-def is_missing_value(value: object) -> bool:
-    """Return whether a scalar value should be treated as missing.
-
-    Handles `None`, NaN, NaT, and `pd.NA`-like values without depending on a
-    specific backend.
-
-    Args:
-        value: Scalar value to inspect.
-
-    Returns:
-        `True` for missing scalar values, otherwise `False`.
-    """
-    if value is None:
-        return True
-    try:
-        if value != value:  # noqa: PLR0124
-            return True
-    except (TypeError, ValueError):
-        return True
-    return False

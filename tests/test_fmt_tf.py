@@ -1,10 +1,14 @@
 """Tests for boolean formatting with fmt_tf."""
 
+import numpy as np
+import pandas as pd
 import polars as pl
 import pytest
 from inline_snapshot import external
 
 from typ_tables import TypTable
+from typ_tables._escape import formatted
+from typ_tables._formats import Tf
 
 
 @pytest.mark.parametrize(
@@ -189,6 +193,45 @@ def test_fmt_tf_override_true_only(table_check):
     warnings = table_check(typst_table)
 
     assert len(warnings) == 0
+
+
+def test_fmt_tf_pandas_nullable_boolean(table_check):
+    """Test fmt_tf on nullable pandas boolean columns with missing values."""
+    df = pd.DataFrame({"bool": pd.Series([True, False, None], dtype="boolean")})
+
+    result = TypTable(df).fmt_tf(columns="bool", tf_style="yes-no", na_val="NA").to_typst()
+
+    assert "[yes]" in result
+    assert "[no]" in result
+    assert "[NA]" in result
+    assert len(table_check(result)) == 0
+
+
+def test_fmt_tf_numpy_boolean_scalars(table_check):
+    """Test fmt_tf accepts NumPy boolean scalars in object columns."""
+    df = pd.DataFrame(
+        {
+            "bool": pd.Series(
+                [np.True_, np.False_, np.nan],
+                dtype=object,
+            )
+        }
+    )
+
+    result = TypTable(df).fmt_tf(columns="bool", tf_style="yes-no", na_val="NA").to_typst()
+
+    assert "[yes]" in result
+    assert "[no]" in result
+    assert "[NA]" in result
+    assert len(table_check(result)) == 0
+
+
+def test_fmt_tf_value_accepts_numpy_bool():
+    """Test Tf.fmt_value directly accepts NumPy boolean scalars."""
+    formatter = Tf()
+
+    assert formatter.fmt_value(np.True_, None) == formatted("true")
+    assert formatter.fmt_value(np.False_, None) == formatted("false")
 
 
 def test_fmt_tf_override_false_only(table_check):

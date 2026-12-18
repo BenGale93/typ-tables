@@ -7,20 +7,8 @@ import pytest
 from inline_snapshot import external
 from narwhals import selectors as ncs
 
-from typ_tables import TypTable, _locators, _summary, locators, style
+from typ_tables import TypTable, _locators, locators, style
 from typ_tables._stub import GroupRowInfo
-
-
-class TestIsMissingValue:
-    def test_missing_values(self):
-        assert _summary.is_missing_value(None)
-        assert _summary.is_missing_value(float("nan"))
-        assert _summary.is_missing_value(pd.NA)
-        assert _summary.is_missing_value(pd.NaT)
-
-    def test_non_missing_values(self):
-        assert not _summary.is_missing_value("a")
-        assert not _summary.is_missing_value(date(2024, 1, 1))
 
 
 class TestGroupRowInfoName:

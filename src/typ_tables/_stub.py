@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from narwhals.typing import IntoDataFrame
 
 from typ_tables import _constants, ttypes
-from typ_tables._summary import is_missing_value
+from typ_tables._scalars import is_missing_value
 
 if t.TYPE_CHECKING:
     from typ_tables._boxhead import Boxhead

@@ -19,6 +19,7 @@ from typ_tables._escape import formatted
 from typ_tables._formats import _datetime, _numeric
 from typ_tables._formats._fractions_data import _lookup_fraction
 from typ_tables._formats._numeric import NumericSubConfig
+from typ_tables._scalars import is_null_value, normalize_scalar
 
 
 class FormatFn(t.Protocol):
@@ -122,14 +123,21 @@ def _format_by_cell(
     fmt_value: t.Callable[[object], str | None],
 ) -> ttypes.Data[IntoDataFrameT]:
     unique_rows = set(rows)
+    schema = data.schema
     new_cols = []
     for col in cols:
+        include_numeric_nan = not schema[col].is_numeric()
+        values: list[str | None] = []
+        for i, raw_value in enumerate(data[col]):
+            value = normalize_scalar(raw_value)
+            is_null = is_null_value(value, include_numeric_nan=include_numeric_nan)
+            if i in unique_rows:
+                values.append(fmt_value(None if is_null else value))
+            else:
+                values.append(None if is_null else str(value))
         new_col = nw.new_series(
             name=col,
-            values=[
-                fmt_value(value) if i in unique_rows else (None if value is None else str(value))
-                for i, value in enumerate(data[col])
-            ],
+            values=values,
             backend=data.implementation,
         )
         new_cols.append(new_col)
@@ -1033,6 +1041,7 @@ class Tf(CellFormatter[None]):
     def fmt_value(self, value: object, options: None) -> str | None:
         """Formats an individual value."""
         _ = options
+        value = normalize_scalar(value)
         # Handle None/NA values
         if value is None:
             if self.na_val is None:

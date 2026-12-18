@@ -1,6 +1,7 @@
 import warnings
 
 import narwhals as nw
+import pandas as pd
 import polars as pl
 import pytest
 from inline_snapshot import external
@@ -79,6 +80,29 @@ class TestBasic:
         warnings = table_check(result)
 
         assert len(warnings) == 0
+
+    @pytest.mark.parametrize(
+        ("values", "dtype"),
+        [
+            ([1, None], "Int64"),
+            ([1.5, None], "Float64"),
+            ([True, None], "boolean"),
+            (["x", None], "string"),
+            (["x", None], "category"),
+        ],
+        ids=["int", "float", "boolean", "string", "category"],
+    )
+    def test_to_typst_pandas_nullable_null_values_render_empty(
+        self, table_check, values, dtype
+    ) -> None:
+        df = pd.DataFrame({"a": pd.Series(values, dtype=dtype)})
+
+        result = TypTable(df).to_typst()
+
+        assert r"\<NA\>" not in result
+        assert "[None]" not in result
+        assert result.count("[#table.cell(stroke: (bottom: 0.6pt))[]]") == 1
+        assert len(table_check(result)) == 0
 
     def test_to_typst_null_in_unformatted_rows_render_empty(self, table_check) -> None:
         df = pl.DataFrame({"a": [1.0, None, 3.0]})
