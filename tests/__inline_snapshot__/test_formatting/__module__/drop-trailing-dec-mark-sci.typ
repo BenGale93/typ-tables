@@ -9,7 +9,7 @@
   [#table.cell(stroke: (bottom: 0.6pt))[1]], [#table.cell(stroke: (bottom: 0.6pt))[1 #sym.times 10#super[5]]],
   [#table.cell(stroke: (bottom: 0.6pt))[1 #sym.times 10#super[7]]], [#table.cell(stroke: (bottom: 0.6pt))[1 #sym.times 10#super[7]]],
   [#table.cell(stroke: (bottom: 0.6pt))[1 #sym.times 10#super[20]]], [#table.cell(stroke: (bottom: 0.6pt))[1 #sym.times 10#super[17]]],
-  [#table.cell(stroke: (bottom: 0.6pt))[5 #sym.times 10#super[-4]]], [#table.cell(stroke: (bottom: 0.6pt))[10. #sym.times 10#super[8]]],
+  [#table.cell(stroke: (bottom: 0.6pt))[5 #sym.times 10#super[-4]]], [#table.cell(stroke: (bottom: 0.6pt))[1 #sym.times 10#super[9]]],
   [#table.cell(stroke: (bottom: 0.6pt))[]], [#table.cell(stroke: (bottom: 0.6pt))[]],
   [#table.cell(stroke: (bottom: 0.6pt))[-1 #sym.times 10#super[1]]], [#table.cell(stroke: (bottom: 0.6pt))[-1 #sym.times 10#super[1]]],
   [#table.cell(stroke: (bottom: 0.6pt))[-1]], [#table.cell(stroke: (bottom: 0.6pt))[-1]],

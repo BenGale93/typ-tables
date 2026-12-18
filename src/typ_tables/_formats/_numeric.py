@@ -3,7 +3,7 @@
 import math
 import re
 import typing as t
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 
 def str_detect(string: str, pattern: str) -> bool:
@@ -49,17 +49,27 @@ def format_number_compactly(value: float, config: NumericSubConfig) -> str:
     if config.n_sigfig is not None:
         validate_n_sigfig(n_sigfig=config.n_sigfig)
 
+    suffixes = ["", "K", "M", "B", "T", "Q"]
+
     # Determine the power index for the value and put it in the range of 0 to 5 which
     # corresponds to the list of suffixes `["", "K", "M", "B", "T", "Q"]`
     num_power_idx = math.floor(math.log(abs(value), 1000))
-    num_power_idx = max(0, min(5, num_power_idx))
+    num_power_idx = max(0, min(len(suffixes) - 1, num_power_idx))
 
     # The `units_str` is obtained by indexing a list of suffixes with the `num_power_idx`
-    units_str = ["", "K", "M", "B", "T", "Q"][num_power_idx]
+    units_str = suffixes[num_power_idx]
 
     # Scale `x` value by a defined `base` value, this is done by dividing by the `base`
     # value (`1000`) raised to the power index
     value = value / 1000**num_power_idx
+
+    # Rounding can carry the scaled value up to `1000` (for example, `999,999` with
+    # one decimal becomes `1,000.0K`); move to the next suffix and use exactly `1`
+    # instead, preserving the sign. The highest suffix has nowhere to carry to.
+    if num_power_idx < len(suffixes) - 1 and rounds_up_to(value, threshold=1000, config=config):
+        num_power_idx += 1
+        units_str = suffixes[num_power_idx]
+        value = math.copysign(1.0, value)
 
     # Format the value to decimal notation; this is done before the `byte_units` text
     # is affixed to the value
@@ -246,6 +256,26 @@ def insert_group_seps(
     return sep_mark.join(reversed(groups))
 
 
+def rounds_up_to(value: float, threshold: float, config: NumericSubConfig) -> bool:
+    """Check whether formatting a scaled value carries it up to `threshold`.
+
+    Formatters pick a suffix or unit before formatting, so rounding can carry the
+    scaled value past its current scale (for example, `999.9` formatted with two
+    decimals becomes `1000.00`). Format a plain, absolute copy exactly as the final
+    value is formatted and compare its magnitude, so the check cannot disagree with
+    the formatted output.
+    """
+    check_config = replace(
+        config,
+        use_seps=False,
+        sep_mark=",",
+        dec_mark=".",
+        force_sign=False,
+    )
+    formatted = value_to_decimal_notation(abs(value), check_config)
+    return float(formatted) >= threshold
+
+
 def get_number_profile(value: float, n_sigfig: int) -> tuple[str, int, bool]:
     """Get key components of a number for decimal number formatting.
 
@@ -269,6 +299,13 @@ def get_number_profile(value: float, n_sigfig: int) -> tuple[str, int, bool]:
             power -= 1
 
         sig_digits = str(round(value * 10.0**power))
+
+        # Rounding can carry the digits up to `10**n_sigfig` (for example, `999.9`
+        # with three significant digits rounds to `1000`); lower the power by one
+        # so the result keeps `n_sigfig` digits and increases its magnitude
+        if len(sig_digits) > n_sigfig:
+            power -= 1
+            sig_digits = "1" + "0" * (n_sigfig - 1)
 
     return sig_digits, -power, is_negative
 

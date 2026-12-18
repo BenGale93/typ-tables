@@ -686,7 +686,9 @@ class Scientific(CellFormatter[ScientificOptions]):
             if is_positive and self.force_sign_m:
                 m_part = f"+{m_part}"
 
-            small_pos = _numeric.has_sci_order_zero(value=value)
+            # Suppress the exponent only when the rounded exponent is still zero;
+            # rounding can carry a value in [1, 10) up to `10.0` (exponent 1).
+            small_pos = _numeric.has_sci_order_zero(value=value) and n_part == "0"
 
             if self.force_sign_n and not _numeric.str_detect(n_part, "-"):
                 n_part = "+" + n_part
@@ -1122,31 +1124,12 @@ class Bytes(CellFormatter[BytesOptions]):
                 base = 1024
                 byte_units = ["B", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB", "ZiB", "YiB"]
 
-            # Determine the power index for the value
-            if value == 0:
-                # If the value is zero, then the power index is 1; otherwise, we'd get
-                # an error when trying to calculate the log of zero
-                num_power_idx = 1
-            else:
-                # Otherwise, we can calculate the power index by taking the log of the value
-                # and dividing by the log of the base; we add 1 to the result to account for
-                # the fact that the power index is 1-based (i.e., the first element in the
-                # `byte_units` list is at index 0) --- the final statement ensures that the
-                # power index is always at least 1
-                num_power_idx = math.floor(math.log(abs(value), base)) + 1
-                num_power_idx = max(1, min(len(byte_units), num_power_idx))
-
-            # The `units_str` is obtained by indexing the `byte_units` list with the `num_power_idx`
-            # value; this is the string that will be affixed to the formatted value
-            units_str = byte_units[num_power_idx - 1]
-
-            # Scale `value` by a defined `base` value, this is done by dividing by the
-            # `base` value raised to the power index minus 1 (we subtract 1 because the
-            # power index is 1-based)
-            value = value / base ** (num_power_idx - 1)
-
-            # Format the value to decimal notation; this is done before the `byte_units` text
-            # is affixed to the value
+            # Determine the power index for the value: the exponent of the largest
+            # power of `base` that is at most the absolute value, plus 1 (the power
+            # index is 1-based), and 1 for zero
+            num_power_idx = 1
+            while num_power_idx < len(byte_units) and abs(value) >= base**num_power_idx:
+                num_power_idx += 1
 
             sub_config = NumericSubConfig(
                 decimals=self.decimals,
@@ -1160,7 +1143,31 @@ class Bytes(CellFormatter[BytesOptions]):
                 force_sign=self.force_sign,
                 group_sizes=options.group_sizes,
             )
-            value_formatted = _numeric.value_to_decimal_notation(value=value, config=sub_config)
+
+            # Scale `value` by a defined `base` value, this is done by dividing by the
+            # `base` value raised to the power index minus 1 (we subtract 1 because the
+            # power index is 1-based)
+            scaled_value = value / base ** (num_power_idx - 1)
+
+            # Rounding can carry the scaled value up to `base` (for example, `999,999`
+            # bytes with two decimals becomes `1,000.00 kB`); move to the next unit
+            # and use exactly `1` instead, preserving the sign. The highest unit has
+            # nowhere to carry to.
+            if num_power_idx < len(byte_units) and _numeric.rounds_up_to(
+                scaled_value, threshold=base, config=sub_config
+            ):
+                num_power_idx += 1
+                scaled_value = math.copysign(1, value)
+
+            # The `units_str` is obtained by indexing the `byte_units` list with the `num_power_idx`
+            # value; this is the string that will be affixed to the formatted value
+            units_str = byte_units[num_power_idx - 1]
+
+            # Format the value to decimal notation; this is done before the `byte_units` text
+            # is affixed to the value
+            value_formatted = _numeric.value_to_decimal_notation(
+                value=scaled_value, config=sub_config
+            )
 
             # Create a `bytes_pattern` object for affixing the `units_str`, which is the
             # string that represents the byte units

@@ -404,6 +404,132 @@ class TestNumericHelpers:
         )
 
 
+class TestRoundingCarry:
+    @pytest.mark.parametrize(
+        ("method", "kwargs", "value", "expected"),
+        [
+            ("fmt_number", {"compact": True, "decimals": 1}, 999999, "1.0M"),
+            ("fmt_number", {"n_sigfig": 3}, 999.9, "1,000"),
+            ("fmt_scientific", {"decimals": 2}, 999.9, "1.00 #sym.times 10#super[3]"),
+            ("fmt_scientific", {"decimals": 2}, 9.999, "1.00 #sym.times 10#super[1]"),
+            ("fmt_scientific", {"decimals": 2}, -9.999, "-1.00 #sym.times 10#super[1]"),
+            ("fmt_scientific", {"n_sigfig": 1}, 9.9, "1 #sym.times 10#super[1]"),
+            ("fmt_engineering", {"decimals": 2}, 999999, "1.00 #sym.times 10#super[6]"),
+            ("fmt_bytes", {"decimals": 2}, 999999, "1 MB"),
+            (
+                "fmt_bytes",
+                {"decimals": 2, "drop_trailing_zeros": False},
+                999999,
+                "1.00 MB",
+            ),
+            ("fmt_currency", {"currency": "USD", "compact": True}, 999999, r"\$1.00M"),
+        ],
+    )
+    def test_confirmed_examples(self, table_check, method, kwargs, value, expected):
+        df = pl.DataFrame({"x": [value]})
+        result = getattr(TypTable(df), method)(columns="x", **kwargs).to_typst()
+
+        assert f"[{expected}]" in result
+        assert len(table_check(result)) == 0
+
+    @pytest.mark.parametrize(
+        ("data", "format_calls", "result"),
+        [
+            (
+                {
+                    "sigfig": [999.4, 999.5, -999.5, 99.95, 999.9, 9.994],
+                    "compact": [999949.0, 999950.0, -999950.0, 999999.0, -999999.0, 1e18],
+                    "compact_sig": [
+                        999499.0,
+                        999500.0,
+                        -999500.0,
+                        999999.0,
+                        -999999.0,
+                        9.9994e17,
+                    ],
+                },
+                [
+                    ("fmt_number", {"columns": "sigfig", "n_sigfig": 3}),
+                    ("fmt_number", {"columns": "compact", "compact": True, "decimals": 1}),
+                    ("fmt_number", {"columns": "compact_sig", "compact": True, "n_sigfig": 3}),
+                ],
+                external("uuid:rounding-carry-number.typ"),
+            ),
+            (
+                {
+                    "x": [
+                        99.94,
+                        99.95,
+                        -999.9,
+                        999.4,
+                        999.5,
+                        999.9,
+                        999.994,
+                        999.995,
+                        9.999,
+                        -9.999,
+                    ],
+                },
+                [("fmt_scientific", {"columns": "x", "decimals": 2})],
+                external("uuid:rounding-carry-scientific.typ"),
+            ),
+            (
+                {
+                    "x": [999.4, 999.5, 999499.0, 999500.0, -999500.0, 999999.0],
+                },
+                [("fmt_engineering", {"columns": "x", "decimals": 2})],
+                external("uuid:rounding-carry-engineering.typ"),
+            ),
+            (
+                {
+                    "x": [999.994, 999.995, 999999.0, -999999.0, 1e18, -1e18],
+                },
+                [("fmt_currency", {"columns": "x", "currency": "USD", "compact": True})],
+                external("uuid:rounding-carry-currency.typ"),
+            ),
+            (
+                {
+                    "decimal_2": [999994.0, 999995.0, -999995.0, 999999.0, 1e27, -1e27],
+                    "decimal_1": [999949.0, 999950.0, -999950.0, 999999.0, 1e27, -1e27],
+                    "binary": [
+                        1048524.0,
+                        1048525.0,
+                        -1048575.0,
+                        1048575.0,
+                        1024.0**9,
+                        -(1024.0**9),
+                    ],
+                },
+                [
+                    ("fmt_bytes", {"columns": "decimal_2", "decimals": 2}),
+                    ("fmt_bytes", {"columns": "decimal_1", "decimals": 1}),
+                    ("fmt_bytes", {"columns": "binary", "standard": "binary"}),
+                ],
+                external("uuid:rounding-carry-bytes.typ"),
+            ),
+        ],
+        ids=["number", "scientific", "engineering", "currency", "bytes"],
+    )
+    def test_rounding_carry_snapshots(self, table_check, data, format_calls, result):
+        df = pl.DataFrame(data)
+
+        table = TypTable(df)
+        for method, kwargs in format_calls:
+            table = getattr(table, method)(**kwargs)
+        typst_table = table.to_typst()
+
+        assert typst_table == result
+        assert len(table_check(typst_table)) == 0
+
+        pandas_table = TypTable(df.to_pandas())
+        for method, kwargs in format_calls:
+            pandas_table = getattr(pandas_table, method)(**kwargs)
+        pandas_result = pandas_table.to_typst()
+
+        assert pandas_result == typst_table
+        assert len(table_check(pandas_result)) == 0
+
+
 class TestMinSepThreshold:
     @pytest.mark.parametrize(
         ("threshold", "value", "expected"),
