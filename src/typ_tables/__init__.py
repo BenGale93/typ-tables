@@ -15,6 +15,7 @@ from typ_tables._formats import (
     Date,
     Datetime,
     Engineering,
+    Fraction,
     FString,
     Integer,
     Numeric,
@@ -24,6 +25,8 @@ from typ_tables._formats import (
     Tf,
     Time,
     fmt,
+    validate_fraction_accuracy,
+    validate_fraction_layout,
 )
 from typ_tables._gutter import GutterContainer
 from typ_tables._location import ColumnSelector, RowSelector, resolve_columns
@@ -664,6 +667,70 @@ class TypTable:
                     pattern=pattern,
                     sep_mark=sep_mark,
                     force_sign=force_sign,
+                    locale=_normalize_locale(locale),
+                ),
+                columns,
+                rows,
+            )
+        )
+        return self
+
+    def fmt_fraction(  # noqa: PLR0913
+        self,
+        columns: ColumnSelector | None = None,
+        rows: RowSelector | None = None,
+        *,
+        accuracy: ttypes.FractionAccuracy = "low",
+        simplify: bool = True,
+        layout: ttypes.FractionLayout = "inline",
+        use_seps: bool = True,
+        min_sep_threshold: int | None = None,
+        pattern: str = "{x}",
+        sep_mark: str | None = None,
+        locale: str | None = None,
+    ) -> t.Self:
+        """Format selected numeric values as mixed fractions.
+
+        Values are expressed as a whole-number part and a proper fraction, so
+        `0.75` becomes `"3/4"` and `1.5` becomes `"1 1/2"`. The fraction is
+        chosen from the denominators allowed by `accuracy`: `"low"` allows
+        denominators up to one digit, `"med"` up to two digits, and `"high"` up
+        to three digits. A positive integer fixes the denominator instead.
+
+        Args:
+            columns: Optional column selector limiting where formatting applies.
+            rows: Optional row selector limiting where formatting applies.
+            accuracy: Fraction accuracy preset (`"low"`, `"med"`, or `"high"`),
+                or a positive integer fixing the denominator.
+            simplify: Whether to reduce fixed-denominator fractions by their
+                greatest common divisor. Has no effect for keyword accuracies.
+            layout: `"inline"` writes a plain-text fraction such as `"1 1/2"`;
+                `"diagonal"` uses Typst superscript/subscript markup.
+            use_seps: Whether to include thousands separators in the
+                whole-number part.
+            min_sep_threshold: Number of integer digits required beyond the final
+                three before separators are inserted. Defaults to the active
+                locale's minimum grouping digits, or `1` without a locale.
+            pattern: Output pattern containing `{x}` placeholder.
+            sep_mark: Thousands separator character. Defaults to the locale's
+                group mark, or `,` without a locale.
+            locale: Optional locale override for this formatting call. Defaults
+                to the table-level locale.
+
+        Returns:
+            The current table instance for chaining.
+        """
+        self._typ_data.formats.append(
+            fmt(
+                self._df,
+                Fraction(
+                    accuracy=validate_fraction_accuracy(accuracy),
+                    simplify=simplify,
+                    layout=validate_fraction_layout(layout),
+                    use_seps=use_seps,
+                    min_sep_threshold=_locale.validate_min_sep_threshold(min_sep_threshold),
+                    pattern=pattern,
+                    sep_mark=sep_mark,
                     locale=_normalize_locale(locale),
                 ),
                 columns,

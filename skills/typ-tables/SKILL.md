@@ -84,6 +84,11 @@ table = (
 Prefer the specialized `fmt_*` method for the data type:
 
 - `fmt_number()`, `fmt_integer()`, `fmt_percentage()`
+- `fmt_fraction(accuracy="low")` for mixed fractions such as `"2 1/2"`.
+  `accuracy` can be `"low"`, `"med"`, `"high"`, or a positive integer fixed
+  denominator; `simplify=False` keeps fixed denominators unreduced, and
+  `layout="diagonal"` uses Typst superscript/subscript markup. It accepts
+  `use_seps`, `min_sep_threshold`, `sep_mark`, `pattern`, and `locale`.
 - `fmt_currency(currency="USD")` defaults to the currency exponent (zero if undefined).
   Override with `decimals`, or use `use_subunits=False` for whole units.
 - `fmt_scientific()`, `fmt_engineering()`, `fmt_bytes()`
@@ -93,9 +98,9 @@ Prefer the specialized `fmt_*` method for the data type:
   locale's minimum grouping digits unless overridden). For example,
   `min_sep_threshold=2` leaves `1234` ungrouped and formats `12345` as
   `12,345`; `min_sep_threshold=3` groups from `123456`.
-- `fmt_number()`, `fmt_integer()`, `fmt_percentage()`, `fmt_scientific()`,
-  `fmt_engineering()`, `fmt_currency()`, and `fmt_bytes()` accept `locale=` for
-  a per-call locale override.
+- `fmt_number()`, `fmt_integer()`, `fmt_fraction()`, `fmt_percentage()`,
+  `fmt_scientific()`, `fmt_engineering()`, `fmt_currency()`, and `fmt_bytes()`
+  accept `locale=` for a per-call locale override.
 - `fmt_date()`, `fmt_time()`, `fmt_datetime()`
 - `fmt_tf()` for booleans
 - `fmt(f_string="{}")` for simple custom f-string formatting; the format string
@@ -121,7 +126,7 @@ table = (
 
 - Locale identifiers are case-insensitive, accept `_` in place of `-`, and
   support BCP 47 tags plus common aliases such as `en`, `de`, and `fr`.
-- Supported formatting methods are `fmt_number`, `fmt_integer`,
+- Supported formatting methods are `fmt_number`, `fmt_integer`, `fmt_fraction`,
   `fmt_percentage`, `fmt_scientific`, `fmt_engineering`, `fmt_currency`, and
   `fmt_bytes`. Locale data controls decimal/grouping marks, grouping widths and
   thresholds, percentage/currency placement and spacing, accounting negatives,

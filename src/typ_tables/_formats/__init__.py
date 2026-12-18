@@ -4,6 +4,7 @@ Numeric formatting code is taken from Great-Tables and adapted slightly.
 """
 
 import math
+import numbers
 import typing as t
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
@@ -16,6 +17,7 @@ from typ_tables import _locale, _location, ttypes
 from typ_tables._constants import ROW_INDEX
 from typ_tables._escape import formatted
 from typ_tables._formats import _datetime, _numeric
+from typ_tables._formats._fractions_data import _lookup_fraction
 from typ_tables._formats._numeric import NumericSubConfig
 
 
@@ -142,9 +144,12 @@ def _coerce_value_to_numeric(value: object) -> float | int | str | None:
             return value
     elif value is None:
         return value
-    elif not isinstance(value, (float, int)):  # pragma: no cover
+    elif isinstance(value, numbers.Integral):
+        return int(value)
+    elif isinstance(value, numbers.Real):
+        return float(value)
+    else:  # pragma: no cover
         return str(value)
-    return value
 
 
 def _effective_locale(
@@ -153,6 +158,27 @@ def _effective_locale(
     if per_call_locale is not None:
         return _locale.resolve_locale(per_call_locale)
     return table_locale
+
+
+def validate_fraction_accuracy(accuracy: str | int) -> str | int:
+    """Validate the accuracy argument for fraction formatting."""
+    if isinstance(accuracy, str):
+        if accuracy not in ("low", "med", "high"):
+            msg = f"accuracy must be 'low', 'med', 'high', or a positive integer, got {accuracy!r}"
+            raise ValueError(msg)
+        return accuracy
+    if isinstance(accuracy, bool) or not isinstance(accuracy, int) or accuracy < 1:
+        msg = f"accuracy must be a positive integer when numeric, got {accuracy}"
+        raise ValueError(msg)
+    return accuracy
+
+
+def validate_fraction_layout(layout: str) -> str:
+    """Validate the layout argument for fraction formatting."""
+    if layout not in ("inline", "diagonal"):
+        msg = f"layout must be 'inline' or 'diagonal', got {layout!r}"
+        raise ValueError(msg)
+    return layout
 
 
 @dataclass(frozen=True)
@@ -197,6 +223,13 @@ class CurrencyOptions:
     placement: ttypes.Placement
     incl_space: bool
     accounting: bool
+
+
+@dataclass(frozen=True)
+class FractionOptions:
+    sep_mark: str
+    min_sep_threshold: int
+    group_sizes: tuple[int, ...]
 
 
 @dataclass(frozen=True)
@@ -406,6 +439,105 @@ class Integer(CellFormatter[IntegerOptions]):
             accounting=self.accounting,
             pattern=self.pattern,
         )
+
+
+@dataclass
+class Fraction(CellFormatter[FractionOptions]):
+    """Format numeric columns as mixed fractions."""
+
+    accuracy: str | int
+    simplify: bool
+    layout: str
+    use_seps: bool
+    min_sep_threshold: int | None
+    pattern: str
+    sep_mark: str | None
+    locale: str | None = None
+
+    def resolve_options(self, locale: _locale.Locale | None) -> FractionOptions:
+        """Resolve locale-derived defaults before formatting."""
+        effective = _effective_locale(self.locale, locale)
+        return FractionOptions(
+            sep_mark=_locale.resolve_sep_mark(self.sep_mark, effective),
+            min_sep_threshold=_locale.resolve_min_sep_threshold(self.min_sep_threshold, effective),
+            group_sizes=_locale.resolve_group_sizes(effective),
+        )
+
+    def fmt_value(self, value: object, options: FractionOptions) -> str | None:
+        """Formats an individual value."""
+        value = _coerce_value_to_numeric(value)
+        if not isinstance(value, (float, int)):
+            return value
+
+        if _numeric.is_nan_or_inf(value) is not None:
+            value_formatted = str(value)
+        else:
+            value_formatted = self._format_fraction(value, options)
+
+        return _apply_pattern(value_formatted, self.pattern)
+
+    def _format_fraction(self, value: float, options: FractionOptions) -> str:
+        is_negative = value < 0
+        x_abs = abs(value)
+
+        big_x = int(x_abs)
+        small_x = float(x_abs - big_x)
+
+        fraction_str = self._fraction_string(small_x)
+
+        if fraction_str == "1":
+            big_x += 1
+            fraction_str = ""
+        elif fraction_str == "0":
+            fraction_str = ""
+
+        big_x_str = (
+            _numeric.insert_group_seps(
+                str(big_x),
+                options.sep_mark,
+                use_seps=self.use_seps,
+                min_sep_threshold=options.min_sep_threshold,
+                group_sizes=options.group_sizes,
+            )
+            if big_x != 0
+            else ""
+        )
+
+        return _combine_fraction(
+            big_x_str, fraction_str, is_negative=is_negative, layout=self.layout
+        )
+
+    def _fraction_string(self, small_x: float) -> str:
+        if isinstance(self.accuracy, str):
+            # Lookup tables are indexed by thousandths. Fixed denominators use
+            # the original fractional part to avoid double rounding.
+            small_x = _numeric.round_rhu(small_x * 1000, 0) / 1000
+            return _lookup_fraction(small_x, self.accuracy)
+
+        numerator = int(_numeric.round_rhu(small_x * self.accuracy, 0))
+        if numerator == 0:
+            return "0"
+        if numerator == self.accuracy:
+            return "1"
+        if not self.simplify:
+            return f"{numerator}/{self.accuracy}"
+
+        common = math.gcd(numerator, self.accuracy)
+        return f"{numerator // common}/{self.accuracy // common}"
+
+
+def _combine_fraction(big_x_str: str, fraction_str: str, *, is_negative: bool, layout: str) -> str:
+    if fraction_str and layout == "diagonal":
+        numerator_str, denominator_str = fraction_str.split("/")
+        fraction_str = f"#super[{numerator_str}]\u2044#sub[{denominator_str}]"
+
+    parts = [part for part in (big_x_str, fraction_str) if part]
+    value_formatted = " ".join(parts) if parts else "0"
+
+    if is_negative and value_formatted != "0":
+        value_formatted = "-" + value_formatted
+
+    return value_formatted
 
 
 @dataclass
