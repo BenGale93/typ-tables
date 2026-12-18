@@ -89,6 +89,50 @@ def test_date_year_quarter(table_check):
     assert len(warnings) == 0
 
 
+@pytest.mark.parametrize(
+    ("date_style", "expected"),
+    [
+        ("iso", "0001-02-03"),
+        ("wday_month_day_year", "Saturday, February 03, 0001"),
+        ("wd_m_day_year", "Sat, Feb 03, 0001"),
+        ("wday_day_month_year", "Saturday 03 February 0001"),
+        ("month_day_year", "February 03, 0001"),
+        ("m_day_year", "Feb 03, 0001"),
+        ("day_m_year", "03 Feb 0001"),
+        ("day_month_year", "03 February 0001"),
+        ("year", "0001"),
+        ("year.mn.day", "0001/02/03"),
+        ("year_week", "0001-W05"),
+        ("year_quarter", "0001-Q1"),
+    ],
+    ids=[
+        "iso",
+        "wday-month-day-year",
+        "wd-m-day-year",
+        "wday-day-month-year",
+        "month-day-year",
+        "m-day-year",
+        "day-m-year",
+        "day-month-year",
+        "year",
+        "year-mn-day",
+        "year-week",
+        "year-quarter",
+    ],
+)
+def test_date_pads_year_below_1000(table_check, date_style, expected):
+    df = pl.DataFrame({"date": [date(1, 2, 3)]})
+
+    table = TypTable(df).fmt_date(date_style=date_style)
+    typst_table = table.to_typst()
+
+    assert f"[{expected}]" in typst_table
+
+    warnings = table_check(typst_table)
+
+    assert len(warnings) == 0
+
+
 def test_date_from_string(table_check):
     df = pl.DataFrame(
         {

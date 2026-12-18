@@ -38,13 +38,17 @@ def format_date(value: date, date_style: ttypes.DateStyle) -> str:
 
     `strftime` has no portable quarter directive (`%q` is not a Python format
     code), so the `year_quarter` style is computed explicitly rather than via
-    `get_date_format`.
+    `get_date_format`. `%Y` is also not consistently zero-padded across
+    platforms for years below 1000, so the year is formatted explicitly.
     """
+    padded_year = f"{value.year:04d}"
+
     if date_style == "year_quarter":
         quarter = (value.month - 1) // 3 + 1
-        return f"{value.year}-Q{quarter}"
+        return f"{padded_year}-Q{quarter}"
 
-    return value.strftime(get_date_format(date_style))
+    date_format = get_date_format(date_style).replace("%Y", padded_year)
+    return value.strftime(date_format)
 
 
 def get_time_format(time_style: ttypes.TimeStyle) -> str:
