@@ -482,7 +482,6 @@ class Fraction(CellFormatter[FractionOptions]):
 
         big_x = int(x_abs)
         small_x = float(x_abs - big_x)
-        small_x = _numeric.round_rhu(small_x * 1000, 0) / 1000
 
         fraction_str = self._fraction_string(small_x)
 
@@ -510,6 +509,9 @@ class Fraction(CellFormatter[FractionOptions]):
 
     def _fraction_string(self, small_x: float) -> str:
         if isinstance(self.accuracy, str):
+            # Lookup tables are indexed by thousandths. Fixed denominators use
+            # the original fractional part to avoid double rounding.
+            small_x = _numeric.round_rhu(small_x * 1000, 0) / 1000
             return _lookup_fraction(small_x, self.accuracy)
 
         numerator = int(_numeric.round_rhu(small_x * self.accuracy, 0))

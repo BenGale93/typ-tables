@@ -125,6 +125,10 @@ class TestFractionRules:
             (-2.5, {}, "-2 1/2"),
             (1234.5, {"min_sep_threshold": 2}, "1234 1/2"),
             (12345.5, {"min_sep_threshold": 2}, "12,345 1/2"),
+            (0.00025, {"accuracy": 2000}, "1/2000"),
+            (-0.00025, {"accuracy": 2000}, "-1/2000"),
+            (0.1666, {"accuracy": 3}, "0"),
+            (-0.1666, {"accuracy": 3}, "0"),
         ],
         ids=[
             "half",
@@ -142,6 +146,10 @@ class TestFractionRules:
             "negative-mixed",
             "threshold-two-unseparated",
             "threshold-two-separated",
+            "fixed-double-rounding-positive-half",
+            "fixed-double-rounding-negative-half",
+            "fixed-double-rounding-positive-midpoint",
+            "fixed-double-rounding-negative-midpoint",
         ],
     )
     def test_fraction_rules(self, table_check, value, args, expected):
