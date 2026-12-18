@@ -45,6 +45,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+* Numeric formatters now move to the next exponent, suffix, or unit when rounding
+  carries past the current scale. For example, `999999` with
+  `fmt_number(compact=True, decimals=1)` renders `1.0M` instead of `1,000.0K`,
+  `fmt_scientific(999.9, decimals=2)` renders `1.00 x 10^3`, and
+  `fmt_bytes(999999, decimals=2)` renders `1 MB`. Negative values keep their
+  sign, and the highest suffix or byte unit does not overflow.
 * Currency symbols and data now match Great Tables and current ISO 4217 codes:
   `LSL`, `BOB`, `PKR`, `UZS`, and `BGN` symbols were corrected, and the `BYN`,
   `MRU`, `STN`, and `VES` currencies were added.
