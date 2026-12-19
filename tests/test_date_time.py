@@ -232,13 +232,91 @@ def test_time_from_string(table_check):
     assert len(warnings) == 0
 
 
-def test_time_invalid_object():
-    df = pl.DataFrame({"time": [10]})
+def test_time_from_datetime(table_check):
+    df = pl.DataFrame(
+        {
+            "time": [
+                datetime(2024, 1, 2, 14, 35, 0),
+                datetime(2024, 1, 2, 9, 0, 0),
+                None,
+            ],
+        }
+    )
+
+    table = TypTable(df).fmt_time(time_style="h_m_p")
+    typst_table = table.to_typst()
+
+    assert typst_table == external("uuid:time-from-datetime.typ")
+
+    warnings = table_check(typst_table)
+
+    assert len(warnings) == 0
+
+
+def test_time_iso_string_formats(table_check):
+    df = pl.DataFrame(
+        {
+            "time": [
+                "14:35",
+                "09:00",
+                "2024-01-02 14:35:00",
+                "2024-01-02T09:00:00",
+                None,
+            ],
+        }
+    )
+
+    table = TypTable(df).fmt_time()
+    typst_table = table.to_typst()
+
+    assert typst_table == external("uuid:time-iso-string-formats.typ")
+
+    warnings = table_check(typst_table)
+
+    assert len(warnings) == 0
+
+
+def test_time_date_only_string_raises():
+    df = pl.DataFrame({"time": ["2024-01-02"]})
 
     table = TypTable(df).fmt_time()
 
-    with pytest.raises(ValueError, match="Invalid time object"):
+    with pytest.raises(ValueError, match="fmt_date"):
         table.to_typst()
+
+
+@pytest.mark.parametrize("value", ["12", "1230"])
+def test_time_incomplete_string_raises(value):
+    df = pl.DataFrame({"time": [value]})
+
+    table = TypTable(df).fmt_time()
+
+    with pytest.raises(ValueError, match="HH:MM"):
+        table.to_typst()
+
+
+@pytest.mark.parametrize("value", ["not-a-time", "2024-01-02 25:00:00"])
+def test_time_invalid_string_raises(value):
+    df = pl.DataFrame({"time": [value]})
+
+    table = TypTable(df).fmt_time()
+
+    with pytest.raises(ValueError, match="Invalid isoformat string"):
+        table.to_typst()
+
+
+def test_time_unrelated_object_unchanged(table_check):
+    df = pl.DataFrame({"time": [10]})
+
+    table = TypTable(df).fmt_time(pattern="Time: {x}")
+    typst_table = table.to_typst()
+
+    assert "[10]" in typst_table
+    assert "Time:" not in typst_table
+
+    warnings = table_check(typst_table)
+
+    assert len(warnings) == 0
 
 
 @pytest.mark.parametrize(

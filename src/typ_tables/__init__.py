@@ -1085,6 +1085,11 @@ class TypTable:
     ) -> t.Self:
         """Format selected time values with configurable time rules.
 
+        Input values can be `time` or `datetime` objects, or ISO 8601 strings in
+        `HH:MM`, `HH:MM:SS`, or `YYYY-MM-DD HH:MM:SS` form. Date-only strings
+        raise an error directing you to `fmt_date`, and unrelated value types
+        are left unchanged.
+
         Args:
             columns: Optional column selector limiting where formatting applies.
             rows: Optional row selector limiting where formatting applies.
