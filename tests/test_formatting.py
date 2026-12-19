@@ -934,6 +934,30 @@ def test_percentage(table_check, args, result):
             1.23,
             "1.23",
         ),
+        (
+            "fmt_scientific",
+            {"n_sigfig": 4, "drop_trailing_dec_mark": False},
+            1.23,
+            "1.230",
+        ),
+        (
+            "fmt_engineering",
+            {"n_sigfig": 4, "drop_trailing_dec_mark": False},
+            1.23,
+            "1.230",
+        ),
+        (
+            "fmt_scientific",
+            {"n_sigfig": 1, "drop_trailing_dec_mark": False},
+            2.3,
+            "2.",
+        ),
+        (
+            "fmt_engineering",
+            {"n_sigfig": 1, "drop_trailing_dec_mark": False},
+            2.3,
+            "2.",
+        ),
     ],
 )
 def test_scientific_engineering_sigfig_and_trailing_marks(
