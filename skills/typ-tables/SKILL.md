@@ -92,6 +92,8 @@ Prefer the specialized `fmt_*` method for the data type:
 - `fmt_currency(currency="USD")` defaults to the currency exponent (zero if undefined).
   Override with `decimals`, or use `use_subunits=False` for whole units.
 - `fmt_scientific()`, `fmt_engineering()`, `fmt_bytes()`
+- `n_sigfig=` takes precedence over `decimals=` and `drop_trailing_zeros=`;
+  trailing zeros that are significant digits are kept.
 - Numeric formatters with digit grouping accept `min_sep_threshold=` to delay
   grouping until the integer part has at least `min_sep_threshold + 3` digits
   (default `1`, so grouping starts at `1,000`; with a locale, defaults to the

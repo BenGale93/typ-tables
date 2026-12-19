@@ -824,12 +824,144 @@ def test_percentage(table_check, args, result):
 
 
 @pytest.mark.parametrize(
+    ("method", "kwargs", "value", "expected"),
+    [
+        ("fmt_scientific", {"n_sigfig": 4, "drop_trailing_zeros": True}, 1.23, "1.230"),
+        ("fmt_engineering", {"n_sigfig": 4, "drop_trailing_zeros": True}, 1.23, "1.230"),
+        ("fmt_scientific", {"n_sigfig": 4, "drop_trailing_zeros": False}, 1.23, "1.230"),
+        ("fmt_engineering", {"n_sigfig": 4, "drop_trailing_zeros": False}, 1.23, "1.230"),
+        (
+            "fmt_scientific",
+            {"n_sigfig": 4, "decimals": 5, "drop_trailing_zeros": True},
+            1.2,
+            "1.200",
+        ),
+        (
+            "fmt_engineering",
+            {"n_sigfig": 4, "decimals": 5, "drop_trailing_zeros": True},
+            1.2,
+            "1.200",
+        ),
+        ("fmt_scientific", {"n_sigfig": 2, "drop_trailing_zeros": True}, 1.2, "1.2"),
+        ("fmt_engineering", {"n_sigfig": 2, "drop_trailing_zeros": True}, 1.2, "1.2"),
+        (
+            "fmt_scientific",
+            {"n_sigfig": 4, "drop_trailing_zeros": True},
+            0.00123,
+            "1.230 #sym.times 10#super[-3]",
+        ),
+        (
+            "fmt_engineering",
+            {"n_sigfig": 4, "drop_trailing_zeros": True},
+            0.00123,
+            "1.230 #sym.times 10#super[-3]",
+        ),
+        (
+            "fmt_scientific",
+            {"n_sigfig": 4, "drop_trailing_zeros": True},
+            0.0123,
+            "1.230 #sym.times 10#super[-2]",
+        ),
+        (
+            "fmt_engineering",
+            {"n_sigfig": 4, "drop_trailing_zeros": True},
+            0.0123,
+            "12.30 #sym.times 10#super[-3]",
+        ),
+        ("fmt_scientific", {"n_sigfig": 4, "drop_trailing_zeros": True}, -1.23, "-1.230"),
+        ("fmt_engineering", {"n_sigfig": 4, "drop_trailing_zeros": True}, -1.23, "-1.230"),
+        (
+            "fmt_scientific",
+            {"n_sigfig": 4, "drop_trailing_zeros": True},
+            -0.00123,
+            "-1.230 #sym.times 10#super[-3]",
+        ),
+        (
+            "fmt_engineering",
+            {"n_sigfig": 4, "drop_trailing_zeros": True},
+            -0.00123,
+            "-1.230 #sym.times 10#super[-3]",
+        ),
+        ("fmt_scientific", {"decimals": 4, "drop_trailing_zeros": True}, 1.23, "1.23"),
+        ("fmt_engineering", {"decimals": 4, "drop_trailing_zeros": True}, 1.23, "1.23"),
+        ("fmt_scientific", {"decimals": 4, "drop_trailing_zeros": False}, 1.23, "1.2300"),
+        ("fmt_engineering", {"decimals": 4, "drop_trailing_zeros": False}, 1.23, "1.2300"),
+        (
+            "fmt_scientific",
+            {"decimals": 0, "drop_trailing_dec_mark": False},
+            100.0,
+            "1. #sym.times 10#super[2]",
+        ),
+        (
+            "fmt_engineering",
+            {"decimals": 0, "drop_trailing_dec_mark": False},
+            100.0,
+            "100. #sym.times 10#super[0]",
+        ),
+        (
+            "fmt_scientific",
+            {"decimals": 0, "drop_trailing_dec_mark": True},
+            100.0,
+            "1 #sym.times 10#super[2]",
+        ),
+        (
+            "fmt_engineering",
+            {"decimals": 0, "drop_trailing_dec_mark": True},
+            100.0,
+            "100 #sym.times 10#super[0]",
+        ),
+        (
+            "fmt_scientific",
+            {"decimals": 0, "drop_trailing_zeros": True},
+            100.0,
+            "1 #sym.times 10#super[2]",
+        ),
+        (
+            "fmt_engineering",
+            {"decimals": 0, "drop_trailing_zeros": True},
+            100.0,
+            "100 #sym.times 10#super[0]",
+        ),
+        (
+            "fmt_scientific",
+            {"decimals": 2, "drop_trailing_dec_mark": False},
+            1.23,
+            "1.23",
+        ),
+        (
+            "fmt_engineering",
+            {"decimals": 2, "drop_trailing_dec_mark": False},
+            1.23,
+            "1.23",
+        ),
+    ],
+)
+def test_scientific_engineering_sigfig_and_trailing_marks(
+    table_check, method, kwargs, value, expected
+):
+    df = pl.DataFrame({"x": [value]})
+    table = getattr(TypTable(df), method)(columns="x", **kwargs)
+    result = table.to_typst()
+
+    assert f"[{expected}]" in result
+    assert len(table_check(result)) == 0
+
+
+@pytest.mark.parametrize(
     ("args", "result"),
     [
         ({}, external("uuid:default-scientific.typ")),
         ({"rows": [0]}, external("uuid:just-top-row-sci.typ")),
         ({"decimals": 5}, external("uuid:five-decimals-sci.typ")),
         ({"n_sigfig": 3}, external("uuid:three-sigfig-sci.typ")),
+        (
+            {"n_sigfig": 4, "decimals": 5, "drop_trailing_zeros": True},
+            external("uuid:sigfig-trailing-zeros-true-sci.typ"),
+        ),
+        (
+            {"n_sigfig": 4, "decimals": 5, "drop_trailing_zeros": False},
+            external("uuid:sigfig-trailing-zeros-false-sci.typ"),
+        ),
         ({"drop_trailing_zeros": True}, external("uuid:drop-trailing-zeros-sci.typ")),
         (
             {"drop_trailing_dec_mark": False, "decimals": 0},
@@ -845,6 +977,8 @@ def test_percentage(table_check, args, result):
         "just-top-row",
         "five-decimals",
         "three-sigfig",
+        "sigfig-trailing-zeros-true",
+        "sigfig-trailing-zeros-false",
         "drop-trailing-zeros",
         "drop-trailing-dec-mark",
         "scale-by-ten",
@@ -910,6 +1044,14 @@ def test_scientific(table_check, args, result):
         ({"rows": [0]}, external("uuid:just-top-row-eng.typ")),
         ({"decimals": 5}, external("uuid:five-decimals-eng.typ")),
         ({"n_sigfig": 3}, external("uuid:three-sigfig-eng.typ")),
+        (
+            {"n_sigfig": 4, "decimals": 5, "drop_trailing_zeros": True},
+            external("uuid:sigfig-trailing-zeros-true-eng.typ"),
+        ),
+        (
+            {"n_sigfig": 4, "decimals": 5, "drop_trailing_zeros": False},
+            external("uuid:sigfig-trailing-zeros-false-eng.typ"),
+        ),
         ({"drop_trailing_zeros": True}, external("uuid:drop-trailing-zeros-eng.typ")),
         (
             {"drop_trailing_dec_mark": False, "decimals": 0},
@@ -925,6 +1067,8 @@ def test_scientific(table_check, args, result):
         "just-top-row",
         "five-decimals",
         "three-sigfig",
+        "sigfig-trailing-zeros-true",
+        "sigfig-trailing-zeros-false",
         "drop-trailing-zeros",
         "drop-trailing-dec-mark",
         "scale-by-ten",

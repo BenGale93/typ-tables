@@ -678,10 +678,15 @@ class Scientific(CellFormatter[ScientificOptions]):
 
             m_part, n_part = sci_parts
 
-            if self.drop_trailing_zeros:
+            # Trailing zeros in the mantissa are significant digits when `n_sigfig`
+            # is set, so only strip them from the decimal part when `n_sigfig` is
+            # unset. Guarding on the decimal mark keeps integer zeros intact.
+            if self.drop_trailing_zeros and self.n_sigfig is None and options.dec_mark in m_part:
                 m_part = m_part.rstrip("0")
             if self.drop_trailing_dec_mark:
                 m_part = m_part.rstrip(options.dec_mark)
+            elif options.dec_mark not in m_part:
+                m_part = m_part + options.dec_mark
 
             if is_positive and self.force_sign_m:
                 m_part = f"+{m_part}"

@@ -45,6 +45,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+* `fmt_scientific` and `fmt_engineering` now keep significant trailing zeros
+  in the mantissa when `n_sigfig` is set, even with
+  `drop_trailing_zeros=True`. `drop_trailing_dec_mark` now behaves like the
+  numeric formatter for both methods.
 * Numeric formatters now move to the next exponent, suffix, or unit when rounding
   carries past the current scale. For example, `999999` with
   `fmt_number(compact=True, decimals=1)` renders `1.0M` instead of `1,000.0K`,
