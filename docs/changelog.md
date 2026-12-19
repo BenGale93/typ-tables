@@ -45,6 +45,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+* `fmt_time` now accepts `datetime` values and ISO strings in `HH:MM`,
+  `HH:MM:SS`, and `YYYY-MM-DD HH:MM:SS` form. Strings without an `HH:MM`
+  component raise `ValueError`, date-only strings raise an error pointing to
+  `fmt_date`, and unrelated value types are left unchanged.
 * Numeric formatters now suppress signs and affixes when a value rounds to zero
   (for example, `-0.001` with `decimals=2` renders as `0.00` instead of
   `-0.00`). This applies to negative signs, `force_sign`, currency and

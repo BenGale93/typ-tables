@@ -5,6 +5,7 @@ Numeric formatting code is taken from Great-Tables and adapted slightly.
 
 import math
 import numbers
+import re
 import typing as t
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
@@ -899,13 +900,53 @@ class Date(CellFormatter[None]):
         return _apply_pattern(value_formatted, self.pattern)
 
 
+# `time.fromisoformat()` also reads `"12"` and `"1230"` as times, so a time
+# string needs its hours and minutes separated by a colon (after the date, in a
+# datetime string).
+_ISO_HH_MM = re.compile(r"(\d{4}-\d{2}-\d{2}[T ])?\d{2}:\d{2}")
+
+
+def _iso_str_to_time(value: str) -> time:
+    """Convert an ISO time or datetime string to a time object."""
+    try:
+        parsed_time = time.fromisoformat(value)
+    except ValueError as exc:
+        time_error = exc
+    else:
+        if _ISO_HH_MM.match(value) is not None:
+            return parsed_time
+        msg = f"Invalid isoformat string: '{value}'. A time needs its hours and minutes (`HH:MM`)."
+        raise ValueError(msg)
+
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        pass
+    else:
+        msg = (
+            f"Invalid time string: '{value}' is a date without a time. "
+            "Use `fmt_date()` to format dates."
+        )
+        raise ValueError(msg)
+
+    if _ISO_HH_MM.match(value) is not None:
+        try:
+            return datetime.fromisoformat(value).time()
+        except ValueError:
+            pass
+
+    raise time_error
+
+
 @dataclass
 class Time(CellFormatter[None]):
     """Format time columns.
 
     Format input values to time values using one of 5 preset time styles.
-    Input can be in the form of `time` values, or strings in the ISO 8601
-    forms of `HH:MM:SS` or `YYYY-MM-DD HH:MM:SS`.
+    Input can be `time` or `datetime` values, or strings in the ISO 8601 forms
+    of `HH:MM`, `HH:MM:SS`, or `YYYY-MM-DD HH:MM:SS`. Date-only strings raise
+    an error pointing to `fmt_date`, and unrelated value types are left
+    unchanged.
     """
 
     time_style: ttypes.TimeStyle = "iso"
@@ -921,15 +962,12 @@ class Time(CellFormatter[None]):
         if value is None:
             return None
 
-        # If `value` is a string, assume it is an ISO time string and convert it to a time object
-        if isinstance(value, str):
-            # Convert the ISO time string to a time object
-            value = time.fromisoformat(value)
-
-        # Stop if `value` is not a valid time object
+        if isinstance(value, datetime):
+            value = value.time()
+        elif isinstance(value, str):
+            value = _iso_str_to_time(value)
         elif not isinstance(value, time):
-            msg = f"Invalid time object: '{value}'. The object must be a time object."
-            raise ValueError(msg)  # noqa: TRY004
+            return str(value)
 
         # Get the time format string based on the `time_style` value
         time_format_str = _datetime.get_time_format(self.time_style)
