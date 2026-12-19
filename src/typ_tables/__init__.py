@@ -841,7 +841,8 @@ class TypTable:
             columns: Optional column selector limiting where formatting applies.
             rows: Optional row selector limiting where formatting applies.
             decimals: Number of decimal places.
-            n_sigfig: Optional number of significant figures.
+            n_sigfig: Optional number of significant figures. When set, `decimals`
+                and `drop_trailing_zeros` are ignored.
             drop_trailing_zeros: Whether to remove trailing zero digits.
             drop_trailing_dec_mark: Whether to remove dangling decimal marks.
             scale_by: Multiplicative scaling factor before formatting.
@@ -909,7 +910,8 @@ class TypTable:
             columns: Optional column selector limiting where formatting applies.
             rows: Optional row selector limiting where formatting applies.
             decimals: Number of decimal places.
-            n_sigfig: Optional number of significant figures.
+            n_sigfig: Optional number of significant figures. When set, `decimals`
+                and `drop_trailing_zeros` are ignored.
             drop_trailing_zeros: Whether to remove trailing zero digits.
             drop_trailing_dec_mark: Whether to remove dangling decimal marks.
             scale_by: Multiplicative scaling factor before formatting.
