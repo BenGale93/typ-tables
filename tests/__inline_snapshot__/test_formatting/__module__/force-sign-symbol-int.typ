@@ -9,7 +9,7 @@
   [#table.cell(stroke: (bottom: 0.6pt))[+1]], [#table.cell(stroke: (bottom: 0.6pt))[+113,525]],
   [#table.cell(stroke: (bottom: 0.6pt))[+10,000,000]], [#table.cell(stroke: (bottom: 0.6pt))[+10,000,000]],
   [#table.cell(stroke: (bottom: 0.6pt))[+100,000,000,000,000,000,000]], [#table.cell(stroke: (bottom: 0.6pt))[+100,000,000,000,000,000]],
-  [#table.cell(stroke: (bottom: 0.6pt))[+0]], [#table.cell(stroke: (bottom: 0.6pt))[+993,383,853]],
+  [#table.cell(stroke: (bottom: 0.6pt))[0]], [#table.cell(stroke: (bottom: 0.6pt))[+993,383,853]],
   [#table.cell(stroke: (bottom: 0.6pt))[]], [#table.cell(stroke: (bottom: 0.6pt))[]],
   [#table.cell(stroke: (bottom: 0.6pt))[-10]], [#table.cell(stroke: (bottom: 0.6pt))[-10]],
   [#table.cell(stroke: (bottom: 0.6pt))[-1]], [#table.cell(stroke: (bottom: 0.6pt))[-1]],

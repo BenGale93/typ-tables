@@ -10,6 +10,7 @@ from typ_tables._formats._numeric import (
     format_number_fixed_decimals,
     format_number_n_sigfig,
     insert_group_seps,
+    rounds_to_zero,
 )
 
 
@@ -327,6 +328,25 @@ class TestNumericHelpers:
     @pytest.mark.parametrize(
         ("value", "expected"),
         [
+            ("0", True),
+            ("0.00", True),
+            ("-0.00", True),
+            ("-0", True),
+            ("0E0", True),
+            ("10.00", False),
+            ("0.01", False),
+            ("nan", False),
+            ("inf", False),
+            ("-inf", False),
+            ("", False),
+        ],
+    )
+    def test_rounds_to_zero(self, value, expected):
+        assert rounds_to_zero(value) is expected
+
+    @pytest.mark.parametrize(
+        ("value", "expected"),
+        [
             (0.0, "0"),
             (10.0, "10"),
             (100.0, "100"),
@@ -528,6 +548,238 @@ class TestRoundingCarry:
 
         assert pandas_result == typst_table
         assert len(table_check(pandas_result)) == 0
+
+
+class TestRoundedToZero:
+    @pytest.mark.parametrize(
+        ("value", "method", "kwargs", "expected"),
+        [
+            (-0.001, "fmt_number", {"decimals": 0}, "[0]"),
+            (-0.001, "fmt_number", {"decimals": 1}, "[0.0]"),
+            (-0.001, "fmt_number", {"decimals": 2}, "[0.00]"),
+            (-0.001, "fmt_number", {"decimals": 0, "accounting": True}, "[0]"),
+            (-0.001, "fmt_number", {"decimals": 1, "accounting": True}, "[0.0]"),
+            (-0.001, "fmt_number", {"decimals": 2, "accounting": True}, "[0.00]"),
+            (-0.001, "fmt_number", {"decimals": 0, "force_sign": True}, "[0]"),
+            (-0.001, "fmt_number", {"decimals": 1, "force_sign": True}, "[0.0]"),
+            (-0.001, "fmt_number", {"decimals": 2, "force_sign": True}, "[0.00]"),
+            (0.001, "fmt_number", {"decimals": 2, "force_sign": True}, "[0.00]"),
+            (-0.001, "fmt_integer", {}, "[0]"),
+            (-0.001, "fmt_integer", {"accounting": True}, "[0]"),
+            (-0.001, "fmt_integer", {"force_sign": True}, "[0]"),
+            (-0.001, "fmt_percentage", {"decimals": 0}, "[0%]"),
+            (-0.001, "fmt_percentage", {"decimals": 0, "accounting": True}, "[0%]"),
+            (-0.001, "fmt_percentage", {"decimals": 0, "force_sign": True}, "[0%]"),
+            (-0.001, "fmt_percentage", {"decimals": 0, "placement": "left"}, "[%0]"),
+            (
+                -0.001,
+                "fmt_percentage",
+                {"decimals": 0, "placement": "left", "force_sign": True},
+                "[%0]",
+            ),
+            (
+                -0.001,
+                "fmt_percentage",
+                {"decimals": 0, "placement": "left", "accounting": True},
+                "[%0]",
+            ),
+            (-0.001, "fmt_percentage", {"decimals": 0, "scale_values": False}, "[0%]"),
+            (-0.001, "fmt_percentage", {"decimals": 1, "scale_values": False}, "[0.0%]"),
+            (-0.001, "fmt_percentage", {"decimals": 2, "scale_values": False}, "[0.00%]"),
+            (0.001, "fmt_percentage", {"decimals": 0, "force_sign": True}, "[0%]"),
+            (-0.001, "fmt_currency", {"currency": "USD", "decimals": 0}, r"[\$0]"),
+            (-0.001, "fmt_currency", {"currency": "USD", "decimals": 1}, r"[\$0.0]"),
+            (-0.001, "fmt_currency", {"currency": "USD", "decimals": 2}, r"[\$0.00]"),
+            (
+                -0.001,
+                "fmt_currency",
+                {"currency": "USD", "decimals": 2, "accounting": True},
+                r"[\$0.00]",
+            ),
+            (
+                -0.001,
+                "fmt_currency",
+                {"currency": "USD", "decimals": 2, "force_sign": True},
+                r"[\$0.00]",
+            ),
+            (
+                0.001,
+                "fmt_currency",
+                {"currency": "USD", "decimals": 2, "force_sign": True},
+                r"[\$0.00]",
+            ),
+            (
+                -0.001,
+                "fmt_currency",
+                {"currency": "USD", "decimals": 2, "placement": "right"},
+                r"[0.00\$]",
+            ),
+            (
+                -0.001,
+                "fmt_currency",
+                {"currency": "USD", "decimals": 2, "placement": "right", "force_sign": True},
+                r"[0.00\$]",
+            ),
+            (
+                -0.001,
+                "fmt_currency",
+                {"currency": "USD", "decimals": 2, "placement": "right", "accounting": True},
+                r"[0.00\$]",
+            ),
+        ],
+    )
+    def test_negative_values_that_round_to_zero(self, table_check, value, method, kwargs, expected):
+        df = pl.DataFrame({"x": [value]})
+        result = getattr(TypTable(df), method)(columns="x", **kwargs).to_typst()
+
+        assert expected in result
+        assert len(table_check(result)) == 0
+
+    def test_rounded_to_zero_snapshot(self, table_check):
+        df = pl.DataFrame(
+            {
+                "number_0": [-0.001],
+                "number_1": [-0.001],
+                "number_2": [-0.001],
+                "negative_force_sign": [-0.001],
+                "positive_force_sign": [0.001],
+                "accounting": [-0.001],
+                "percentage_0": [-0.001],
+                "percentage_1": [-0.001],
+                "percentage_2": [-0.001],
+                "percentage_left": [-0.001],
+                "percentage_force_sign": [0.001],
+                "currency_0": [-0.001],
+                "currency_1": [-0.001],
+                "currency_2": [-0.001],
+                "currency_accounting": [-0.001],
+                "currency_force_sign": [0.001],
+                "currency_right": [-0.001],
+                "currency_right_accounting": [-0.001],
+                "currency_right_force_sign": [0.001],
+            }
+        )
+        table = (
+            TypTable(df)
+            .fmt_number(columns="number_0", decimals=0)
+            .fmt_number(columns="number_1", decimals=1)
+            .fmt_number(columns="number_2", decimals=2)
+            .fmt_number(columns="negative_force_sign", decimals=2, force_sign=True)
+            .fmt_number(columns="positive_force_sign", decimals=2, force_sign=True)
+            .fmt_number(columns="accounting", decimals=2, accounting=True)
+            .fmt_percentage(columns="percentage_0", decimals=0)
+            .fmt_percentage(columns="percentage_1", decimals=1, scale_values=False)
+            .fmt_percentage(columns="percentage_2", decimals=2, scale_values=False)
+            .fmt_percentage(columns="percentage_left", decimals=0, placement="left")
+            .fmt_percentage(columns="percentage_force_sign", decimals=0, force_sign=True)
+            .fmt_currency(columns="currency_0", currency="USD", decimals=0)
+            .fmt_currency(columns="currency_1", currency="USD", decimals=1)
+            .fmt_currency(columns="currency_2", currency="USD", decimals=2)
+            .fmt_currency(columns="currency_accounting", currency="USD", accounting=True)
+            .fmt_currency(columns="currency_force_sign", currency="USD", force_sign=True)
+            .fmt_currency(columns="currency_right", currency="USD", placement="right")
+            .fmt_currency(
+                columns="currency_right_accounting",
+                currency="USD",
+                placement="right",
+                accounting=True,
+            )
+            .fmt_currency(
+                columns="currency_right_force_sign",
+                currency="USD",
+                placement="right",
+                force_sign=True,
+            )
+        )
+        typst_table = table.to_typst()
+
+        assert typst_table == external("uuid:rounded-to-zero.typ")
+        assert len(table_check(typst_table)) == 0
+
+    def test_rounded_to_zero_nonfinite_snapshot(self, table_check):
+        df = pl.DataFrame(
+            {
+                "number": [float("nan"), float("inf"), float("-inf")],
+                "accounting": [float("nan"), float("inf"), float("-inf")],
+                "force_sign": [float("nan"), float("inf"), float("-inf")],
+                "percentage": [float("nan"), float("inf"), float("-inf")],
+                "currency": [float("nan"), float("inf"), float("-inf")],
+                "scientific": [float("nan"), float("inf"), float("-inf")],
+                "engineering": [float("nan"), float("inf"), float("-inf")],
+            }
+        )
+        table = (
+            TypTable(df)
+            .fmt_number(columns="number", decimals=2)
+            .fmt_number(columns="accounting", decimals=2, accounting=True)
+            .fmt_number(columns="force_sign", decimals=2, force_sign=True)
+            .fmt_percentage(columns="percentage", decimals=2)
+            .fmt_currency(columns="currency", currency="USD")
+            .fmt_scientific(columns="scientific", decimals=2, force_sign_m=True, force_sign_n=True)
+            .fmt_engineering(
+                columns="engineering", decimals=2, force_sign_m=True, force_sign_n=True
+            )
+        )
+        typst_table = table.to_typst()
+
+        assert typst_table == external("uuid:rounded-to-zero-nonfinite.typ")
+        assert len(table_check(typst_table)) == 0
+
+    @pytest.mark.parametrize(
+        ("method", "kwargs", "expected"),
+        [
+            ("fmt_percentage", {"decimals": 1}, "[-0.1%]"),
+            ("fmt_percentage", {"decimals": 2}, "[-0.10%]"),
+        ],
+    )
+    def test_percentage_values_that_do_not_round_to_zero_keep_sign(
+        self, table_check, method, kwargs, expected
+    ):
+        df = pl.DataFrame({"x": [-0.001]})
+        result = getattr(TypTable(df), method)(columns="x", **kwargs).to_typst()
+
+        assert expected in result
+        assert len(table_check(result)) == 0
+
+    @pytest.mark.parametrize(
+        ("value", "method", "kwargs", "expected"),
+        [
+            (float("nan"), "fmt_number", {"decimals": 2}, "[nan]"),
+            (float("nan"), "fmt_number", {"decimals": 2, "accounting": True}, "[nan]"),
+            (float("inf"), "fmt_number", {"decimals": 2}, "[inf]"),
+            (float("inf"), "fmt_number", {"decimals": 2, "force_sign": True}, "[inf]"),
+            (float("-inf"), "fmt_number", {"decimals": 2}, "[-inf]"),
+            (float("-inf"), "fmt_number", {"decimals": 2, "force_sign": True}, "[-inf]"),
+            (float("-inf"), "fmt_number", {"decimals": 2, "accounting": True}, "[(inf)]"),
+            (float("nan"), "fmt_currency", {"currency": "USD"}, "[nan]"),
+            (float("inf"), "fmt_currency", {"currency": "USD"}, "[inf]"),
+            (float("-inf"), "fmt_currency", {"currency": "USD"}, "[-inf]"),
+            (
+                float("-inf"),
+                "fmt_currency",
+                {"currency": "USD", "accounting": True},
+                "[(inf)]",
+            ),
+            (float("nan"), "fmt_percentage", {"decimals": 2}, "[nan]"),
+            (float("-inf"), "fmt_percentage", {"decimals": 2}, "[-inf]"),
+            (
+                float("-inf"),
+                "fmt_percentage",
+                {"decimals": 2, "accounting": True},
+                "[(inf)]",
+            ),
+            (float("-inf"), "fmt_scientific", {"decimals": 2, "force_sign_m": True}, "[-inf]"),
+            (float("-inf"), "fmt_engineering", {"decimals": 2, "force_sign_m": True}, "[-inf]"),
+        ],
+    )
+    def test_non_finite_values_are_not_treated_as_zero(
+        self, table_check, value, method, kwargs, expected
+    ):
+        df = pl.DataFrame({"x": [value]})
+        result = getattr(TypTable(df), method)(columns="x", **kwargs).to_typst()
+
+        assert expected in result
+        assert len(table_check(result)) == 0
 
 
 class TestMinSepThreshold:

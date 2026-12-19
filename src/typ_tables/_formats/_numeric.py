@@ -125,6 +125,10 @@ def value_to_decimal_notation(value: float, config: NumericSubConfig) -> str:
     if config.drop_trailing_dec_mark is False and config.dec_mark not in result:
         result = result + config.dec_mark
 
+    if rounds_to_zero(result):
+        result = result.lstrip("-")
+        is_positive = False
+
     if is_positive and config.force_sign:
         result = "+" + result
 
@@ -254,6 +258,15 @@ def insert_group_seps(
         group_index += 1
 
     return sep_mark.join(reversed(groups))
+
+
+def rounds_to_zero(value: str) -> bool:
+    """Whether a formatted number shows as zero (all of its digits are `0`), e.g. `-0.00`.
+
+    Non-finite values (`inf`, `nan`) have no digits, so they aren't zero.
+    """
+    digits = [char for char in value if char.isdigit()]
+    return bool(digits) and all(char == "0" for char in digits)
 
 
 def rounds_up_to(value: float, threshold: float, config: NumericSubConfig) -> bool:

@@ -45,6 +45,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+* Numeric formatters now suppress signs and affixes when a value rounds to zero
+  (for example, `-0.001` with `decimals=2` renders as `0.00` instead of
+  `-0.00`). This applies to negative signs, `force_sign`, currency and
+  percentage affixes regardless of placement, and accounting parentheses, while
+  `nan`, `inf`, and `-inf` still display their non-finite values.
 * `fmt_scientific` and `fmt_engineering` now keep significant trailing zeros
   in the mantissa when `n_sigfig` is set, even with
   `drop_trailing_zeros=True`. `drop_trailing_zeros=True` now only strips
