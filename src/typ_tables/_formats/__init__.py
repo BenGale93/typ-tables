@@ -257,6 +257,8 @@ def _apply_pattern(value: str, pattern: str) -> str:
 
 
 def _apply_accounting(value: str, is_negative: bool) -> str:  # noqa: FBT001
+    if _numeric.rounds_to_zero(value):
+        return _numeric.remove_minus(value).lstrip("+")
     if is_negative:
         return f"({_numeric.remove_minus(value)})"
     return value
@@ -278,6 +280,10 @@ def _create_affix_pattern(  # noqa: PLR0913
         if placement == "right"
         else f"{affix}{space_character}{{x}}"
     )
+
+    if _numeric.rounds_to_zero(value_formatted):
+        is_negative = False
+        is_positive = False
 
     if is_negative and placement == "left":
         value_formatted = value_formatted.replace("-", "")
@@ -688,6 +694,11 @@ class Scientific(CellFormatter[ScientificOptions]):
             elif options.dec_mark not in m_part:
                 m_part = m_part + options.dec_mark
 
+            is_zero = _numeric.rounds_to_zero(m_part)
+            if is_zero:
+                m_part = _numeric.remove_minus(m_part)
+                is_positive = False
+
             if is_positive and self.force_sign_m:
                 m_part = f"+{m_part}"
 
@@ -695,7 +706,7 @@ class Scientific(CellFormatter[ScientificOptions]):
             # rounding can carry a value in [1, 10) up to `10.0` (exponent 1).
             small_pos = _numeric.has_sci_order_zero(value=value) and n_part == "0"
 
-            if self.force_sign_n and not _numeric.str_detect(n_part, "-"):
+            if self.force_sign_n and not is_zero and not _numeric.str_detect(n_part, "-"):
                 n_part = "+" + n_part
 
             value_formatted = (
