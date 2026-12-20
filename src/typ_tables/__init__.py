@@ -572,6 +572,8 @@ class TypTable:
     ) -> t.Self:
         """Format selected numeric values with configurable numeric rules.
 
+        Values of incompatible types (including booleans) are left unchanged.
+
         Args:
             columns: Optional column selector limiting where formatting applies.
             rows: Optional row selector limiting where formatting applies.
@@ -643,6 +645,8 @@ class TypTable:
     ) -> t.Self:
         """Format selected integer values with configurable integer rules.
 
+        Values of incompatible types (including booleans) are left unchanged.
+
         Args:
             columns: Optional column selector limiting where formatting applies.
             rows: Optional row selector limiting where formatting applies.
@@ -701,6 +705,8 @@ class TypTable:
         locale: str | None = None,
     ) -> t.Self:
         """Format selected numeric values as mixed fractions.
+
+        Values of incompatible types (including booleans) are left unchanged.
 
         Values are expressed as a whole-number part and a proper fraction, so
         `0.75` becomes `"3/4"` and `1.5` becomes `"1 1/2"`. The fraction is
@@ -771,6 +777,8 @@ class TypTable:
         locale: str | None = None,
     ) -> t.Self:
         """Format selected numeric values as percentages.
+
+        Values of incompatible types (including booleans) are left unchanged.
 
         Args:
             columns: Optional column selector limiting where formatting applies.
@@ -848,6 +856,8 @@ class TypTable:
     ) -> t.Self:
         """Format selected numeric values in scientific notation.
 
+        Values of incompatible types (including booleans) are left unchanged.
+
         Args:
             columns: Optional column selector limiting where formatting applies.
             rows: Optional row selector limiting where formatting applies.
@@ -912,6 +922,8 @@ class TypTable:
         locale: str | None = None,
     ) -> t.Self:
         """Format selected numeric values with engineering notation.
+
+        Values of incompatible types (including booleans) are left unchanged.
 
         Engineering notation is like scientific notation, but the exponent is
         always a multiple of 3. This makes it convenient for expressing values
@@ -986,6 +998,8 @@ class TypTable:
         locale: str | None = None,
     ) -> t.Self:
         """Format selected numeric values as currency.
+
+        Values of incompatible types (including booleans) are left unchanged.
 
         Currency symbols are resolved from the supplied three-letter currency
         code. Numeric formatting options follow the same conventions as
@@ -1067,6 +1081,8 @@ class TypTable:
     ) -> t.Self:
         """Format selected date values with configurable date rules.
 
+        Values of unrelated types are left unchanged.
+
         Args:
             columns: Optional column selector limiting where formatting applies.
             rows: Optional row selector limiting where formatting applies.
@@ -1133,13 +1149,16 @@ class TypTable:
     ) -> t.Self:
         """Format selected datetime values with configurable date and time rules.
 
+        Values of unrelated types are left unchanged.
+
         Args:
             columns: Optional column selector limiting where formatting applies.
             rows: Optional row selector limiting where formatting applies.
             date_style: The date style to use for formatting.
             time_style: The time style to use for formatting.
             format_str: Optional strftime format string.
-                If provided, date_style and time_style are ignored.
+                If provided, `date_style` and `time_style` are not used to
+                format values, but they are still validated.
             sep: Separator between date and time components.
             pattern: Output pattern containing `{x}` placeholder.
 
@@ -1174,6 +1193,8 @@ class TypTable:
         na_val: str | None = None,
     ) -> t.Self:
         """Format selected boolean values with configurable True/False rules.
+
+        Non-boolean values are left unchanged.
 
         There can be times where boolean values are useful in a display table. You might want to
         express a 'yes' or 'no', a 'true' or 'false', or, perhaps use pairings of complementary
@@ -1265,6 +1286,8 @@ class TypTable:
         locale: str | None = None,
     ) -> t.Self:
         """Format selected numeric values as bytes with human-readable units.
+
+        Values of incompatible types (including booleans) are left unchanged.
 
         With numeric values in a table, we can transform those to values of bytes with human
         readable units. The `fmt_bytes()` method allows for the formatting of byte sizes to

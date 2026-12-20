@@ -107,6 +107,10 @@ Prefer the specialized `fmt_*` method for the data type:
   accept `locale=` for a per-call locale override.
 - `fmt_date()`, `fmt_time()`, `fmt_datetime()`
 - `fmt_tf()` for booleans
+- Formatters leave values of incompatible types unchanged and do not apply
+  `pattern=` to them: numeric formatters leave booleans as `True`/`False`,
+  `fmt_tf()` leaves non-booleans unchanged, and date/time formatters leave
+  unrelated object types unchanged.
 - `fmt(f_string="{}")` for simple custom f-string formatting; the format string
   uses Narwhals/Polars `{}` placeholders (unlike the `pattern="{x}"` argument of
   the `fmt_*` methods)

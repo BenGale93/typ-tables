@@ -45,6 +45,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+* Formatters now leave values of incompatible types unchanged instead of
+  raising or mis-formatting them, and do not apply `pattern=` decoration to
+  those values. Numeric formatters (`fmt_number`, `fmt_integer`,
+  `fmt_fraction`, `fmt_percentage`, `fmt_scientific`, `fmt_engineering`,
+  `fmt_currency`, and `fmt_bytes`) leave booleans as `True` or `False`;
+  `fmt_tf` leaves non-boolean values unchanged; and `fmt_date`, `fmt_time`,
+  and `fmt_datetime` leave unrelated object types unchanged while invalid
+  strings and formatter configuration errors still raise.
 * Boolean lists passed to `rows=` are now treated as full-table masks instead
   of integer row positions. The mask must have one entry per row; mixing
   booleans with integer positions or passing a scalar boolean raises

@@ -191,6 +191,9 @@ class TestFractionRules:
         assert _coerce_value_to_numeric(np.int64(2)) == 2
         assert _coerce_value_to_numeric(np.float32(1.5)) == 1.5
         assert _coerce_value_to_numeric("not a number") == "not a number"
+        assert _coerce_value_to_numeric(value=True) == "True"
+        assert _coerce_value_to_numeric(value=False) == "False"
+        assert _coerce_value_to_numeric(value=np.True_) == "True"
 
     def test_round_rhu_negative_to_zero(self):
         assert _numeric.round_rhu(-0.0001, 0) == 0
