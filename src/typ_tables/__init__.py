@@ -447,6 +447,12 @@ class TypTable:
         placing the fragments from top to bottom (i.e., higher-level spanners
         to the column labels) or vice versa.
 
+        Each generated spanner uses its label as its ID when that ID is free.
+        If a label repeats (for example at another level, or matches an existing
+        spanner ID), a numeric suffix is added: `label-1`, `label-2`, and so on.
+        These generated IDs can be passed to `LocSpanner(spanner_ids=[...])` for
+        styling.
+
         Args:
             delim: Delimiter for splitting the column labels.
             columns: Optional selector for columns to target. Defaults to all columns.
@@ -485,7 +491,12 @@ class TypTable:
             unique_labels = OrderedSet(spanners)
             for label in unique_labels:
                 cols = [sel_columns[i] for i, x in enumerate(spanners) if x == label]
-                self.tab_spanner(label=label, columns=cols, gather=False)
+                self.tab_spanner(
+                    label=label,
+                    columns=cols,
+                    id_=self._typ_data.spanners.unique_id(label),
+                    gather=False,
+                )
 
         return self
 

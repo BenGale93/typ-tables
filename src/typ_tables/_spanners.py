@@ -131,6 +131,16 @@ class Spanners:
                 ids.add(spanner.id_)
         return ids
 
+    def unique_id(self, label: str) -> str:
+        existing_ids = self.get_ids()
+        if label not in existing_ids:
+            return label
+
+        suffix = 1
+        while f"{label}-{suffix}" in existing_ids:
+            suffix += 1
+        return f"{label}-{suffix}"
+
     def clear_blank_spanners(self) -> None:
         for level, spanners in list(self._spanners.items()):
             remaining_spanners = [spanner for spanner in spanners if spanner.spanning]

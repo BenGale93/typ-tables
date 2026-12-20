@@ -201,7 +201,9 @@ Common table structure methods:
 
 Set `gather=False` on `tab_spanner()` when preserving column order matters.
 Set `id_` when duplicate spanner labels are needed or later spanner references
-must be unambiguous.
+must be unambiguous. `tab_spanner_delim()` keeps a spanner label as its ID when
+free and otherwise appends a numeric suffix (`label-1`, `label-2`, ...); use
+those IDs with `LocSpanner(spanner_ids=[...])`.
 
 ## Styling
 

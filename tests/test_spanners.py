@@ -2,7 +2,7 @@ import polars as pl
 import pytest
 from inline_snapshot import external, snapshot
 
-from typ_tables import TypTable, _style
+from typ_tables import TypTable, _style, locators, style
 from typ_tables._rendering import Cell, Content
 from typ_tables._spanners import Spanner, SpannerCell, Spanners
 from typ_tables._style import CellStyleForCell
@@ -474,6 +474,66 @@ class TestTabSpannerDelim:
         result = table.to_typst()
 
         assert result == external("uuid:6e67941e-c8ec-48ca-ad9f-46309375f305.typ")
+
+        warnings = table_check(result)
+
+        assert len(warnings) == 0
+
+    def test_single_occurrence_labels_keep_label_ids(self, delim_df):
+        table = TypTable(delim_df).tab_spanner_delim()
+
+        assert table._typ_data.spanners.get_ids() == {"province", "NL_ZH", "NL_NH"}
+
+    def test_repeated_labels_across_levels(self, table_check):
+        df = pl.DataFrame({"A.A.x": [1], "A.B.x": [2]})
+        table = TypTable(df).tab_spanner_delim(delim=".")
+
+        assert table._typ_data.spanners.get_ids() == {"A", "B", "A-1"}
+        assert table._typ_data.spanners.get_spanner_by_id("A")[0] == 0
+        assert table._typ_data.spanners.get_spanner_by_id("A-1")[0] == 1
+        result = table.to_typst()
+
+        assert result == external("uuid:911e93d9-f0fc-47b7-b1c1-b0072b322b04.typ")
+
+        warnings = table_check(result)
+
+        assert len(warnings) == 0
+
+    def test_repeated_labels_at_same_level(self):
+        df = pl.DataFrame({"A.x": [1], "A.y": [2]})
+        table = (
+            TypTable(df)
+            .tab_spanner_delim(columns=["A.x"], delim=".")
+            .tab_spanner_delim(columns=["A.y"], delim=".")
+        )
+
+        assert table._typ_data.spanners.get_ids() == {"A", "A-1"}
+        assert table._typ_data.spanners.get_spanner_by_id("A")[0] == 0
+        assert table._typ_data.spanners.get_spanner_by_id("A-1")[0] == 0
+
+    def test_repeated_label_skips_existing_suffix_id(self):
+        df = pl.DataFrame({"A.A.x": [1], "A.B.x": [2], "other": [3]})
+        table = (
+            TypTable(df)
+            .tab_spanner("Existing", columns="other", id_="A-1")
+            .tab_spanner_delim(columns=["A.A.x", "A.B.x"], delim=".")
+        )
+
+        assert table._typ_data.spanners.get_ids() == {"A-1", "A", "B", "A-2"}
+
+    def test_style_generated_colliding_spanner_id(self, table_check):
+        df = pl.DataFrame({"A.A.x": [1], "A.B.x": [2]})
+        table = (
+            TypTable(df)
+            .tab_spanner_delim(delim=".")
+            .tab_style(
+                text=style.TextStyle(fill="blue"),
+                locator=locators.LocSpanner(spanner_ids=["A-1"]),
+            )
+        )
+        result = table.to_typst()
+
+        assert result == external("uuid:84f675dd-d006-4029-9769-e68bac1f8438.typ")
 
         warnings = table_check(result)
 
