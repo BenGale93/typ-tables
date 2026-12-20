@@ -13,6 +13,7 @@ from typ_tables._formats._numeric import (
     format_number_n_sigfig,
     insert_group_seps,
     rounds_to_zero,
+    scale_value,
     value_to_engineering_notation,
     value_to_scientific_notation,
 )
@@ -617,6 +618,250 @@ class TestSignificantDigitPrecision:
         result = table.to_typst()
 
         assert result == external("uuid:precision-formatting.typ")
+        assert len(table_check(result)) == 0
+
+
+class TestLargeIntegerPrecision:
+    @pytest.mark.parametrize(
+        ("value", "expected"),
+        [
+            (2**53 + 1, "9,007,199,254,740,993.00"),
+            (-(2**53 + 1), "-9,007,199,254,740,993.00"),
+            (np.int64(1234567890123456789), "1,234,567,890,123,456,789.00"),
+            (np.uint64(2**64 - 1), "18,446,744,073,709,551,615.00"),
+        ],
+    )
+    def test_format_number_fixed_decimals_keeps_integer_digits(self, value, expected):
+        result = format_number_fixed_decimals(value, decimals=2)
+
+        assert result == expected
+
+    @pytest.mark.parametrize(
+        ("value", "n_sigfig", "expected"),
+        [
+            (1234567890123456789, 19, "1,234,567,890,123,456,789"),
+            (-9007199254740993, 19, "-9,007,199,254,740,993.000"),
+            (1234567890123456789, 18, "1,234,567,890,123,456,790"),
+            (-9007199254740993, 18, "-9,007,199,254,740,993.00"),
+        ],
+    )
+    def test_format_number_n_sigfig_keeps_integer_digits(self, value, n_sigfig, expected):
+        result = format_number_n_sigfig(value, n_sigfig=n_sigfig)
+
+        assert result == expected
+
+    @pytest.mark.parametrize(
+        ("method", "kwargs", "expected"),
+        [
+            (
+                "fmt_number",
+                {},
+                ["1,234,567,890,123,456,789.00", "-9,007,199,254,740,993.00"],
+            ),
+            (
+                "fmt_number",
+                {"scale_by": 1},
+                ["1,234,567,890,123,456,789.00", "-9,007,199,254,740,993.00"],
+            ),
+            (
+                "fmt_number",
+                {"scale_by": 1.0},
+                ["1,234,567,890,123,456,789.00", "-9,007,199,254,740,993.00"],
+            ),
+            (
+                "fmt_integer",
+                {},
+                ["1,234,567,890,123,456,789", "-9,007,199,254,740,993"],
+            ),
+            (
+                "fmt_currency",
+                {"currency": "USD"},
+                [r"\$1,234,567,890,123,456,789.00", r"-\$9,007,199,254,740,993.00"],
+            ),
+            (
+                "fmt_number",
+                {"scale_by": 1000},
+                [
+                    "1,234,567,890,123,456,789,000.00",
+                    "-9,007,199,254,740,993,000.00",
+                ],
+            ),
+            (
+                "fmt_integer",
+                {"scale_by": 1000},
+                ["1,234,567,890,123,456,789,000", "-9,007,199,254,740,993,000"],
+            ),
+            (
+                "fmt_currency",
+                {"currency": "USD", "scale_by": 1000},
+                [
+                    r"\$1,234,567,890,123,456,789,000.00",
+                    r"-\$9,007,199,254,740,993,000.00",
+                ],
+            ),
+            (
+                "fmt_number",
+                {"scale_by": 2.5},
+                ["3,086,419,725,308,641,972.50", "-22,517,998,136,852,482.50"],
+            ),
+            (
+                "fmt_number",
+                {"scale_by": 0.5},
+                ["617,283,945,061,728,394.50", "-4,503,599,627,370,496.50"],
+            ),
+            (
+                "fmt_number",
+                {"compact": True, "decimals": 15},
+                ["1,234.567890123456789Q", "-9.007199254740993Q"],
+            ),
+            (
+                "fmt_currency",
+                {"currency": "USD", "compact": True, "decimals": 15},
+                [r"\$1,234.567890123456789Q", r"-\$9.007199254740993Q"],
+            ),
+            (
+                "fmt_number",
+                {"n_sigfig": 19},
+                ["1,234,567,890,123,456,789", "-9,007,199,254,740,993.000"],
+            ),
+            (
+                "fmt_number",
+                {"n_sigfig": 18},
+                ["1,234,567,890,123,456,790", "-9,007,199,254,740,993.00"],
+            ),
+            (
+                "fmt_scientific",
+                {"n_sigfig": 19},
+                [
+                    "1.234567890123456789 #sym.times 10#super[18]",
+                    "-9.007199254740993000 #sym.times 10#super[15]",
+                ],
+            ),
+            (
+                "fmt_engineering",
+                {"n_sigfig": 19},
+                [
+                    "1.234567890123456789 #sym.times 10#super[18]",
+                    "-9.007199254740993000 #sym.times 10#super[15]",
+                ],
+            ),
+            (
+                "fmt_percentage",
+                {"decimals": 0},
+                ["123,456,789,012,345,678,900%", "-900,719,925,474,099,300%"],
+            ),
+        ],
+    )
+    def test_large_integer_formatters_keep_all_digits(self, table_check, method, kwargs, expected):
+        # Both values fit in pandas' int64, so the same data can exercise Polars and pandas.
+        df = pl.DataFrame({"x": [1234567890123456789, -9007199254740993]})
+
+        for frame in (df, df.to_pandas()):
+            result = getattr(TypTable(frame), method)(columns="x", **kwargs).to_typst()
+
+            for rendered in expected:
+                assert f"[{rendered}]" in result
+            assert len(table_check(result)) == 0
+
+    def test_scale_value_nonfinite_float_factor_returns_float(self):
+        result = scale_value(2**53 + 1, float("inf"))
+
+        assert result == float("inf")
+        assert isinstance(result, float)
+
+    def test_very_large_integers_keep_all_digits(self, table_check):
+        # Polars stores these as Int128, beyond pandas' fixed-width integer limits.
+        value = 123456789012345678901234567890
+        df = pl.DataFrame({"x": [value, -value]})
+
+        cases: list[tuple[str, dict[str, object], list[str]]] = [
+            (
+                "fmt_number",
+                {},
+                ["123,456,789,012,345,678,901,234,567,890.00"],
+            ),
+            (
+                "fmt_integer",
+                {},
+                ["123,456,789,012,345,678,901,234,567,890"],
+            ),
+            (
+                "fmt_currency",
+                {"currency": "USD"},
+                [r"\$123,456,789,012,345,678,901,234,567,890.00"],
+            ),
+            (
+                "fmt_number",
+                {"scale_by": 1000},
+                ["123,456,789,012,345,678,901,234,567,890,000.00"],
+            ),
+        ]
+        for method, kwargs, expected in cases:
+            result = getattr(TypTable(df), method)(columns="x", **kwargs).to_typst()
+
+            assert f"[{expected[0]}]" in result
+            assert f"[-{expected[0]}]" in result
+            assert len(table_check(result)) == 0
+
+    def test_large_integer_snapshot(self, table_check):
+        df = pl.DataFrame(
+            {
+                "number": [1234567890123456789, -9007199254740993],
+                "integer": [1234567890123456789, -9007199254740993],
+                "currency": [1234567890123456789, -9007199254740993],
+                "scaled": [1234567890123456789, -9007199254740993],
+                "scaled_float": [1234567890123456789, -9007199254740993],
+                "compact": [1234567890123456789, -9007199254740993],
+                "sigfig": [1234567890123456789, -9007199254740993],
+            }
+        )
+
+        def build_typst(frame):
+            return (
+                TypTable(frame)
+                .fmt_number(columns="number")
+                .fmt_integer(columns="integer")
+                .fmt_currency(columns="currency", currency="USD")
+                .fmt_number(columns="scaled", scale_by=1000)
+                .fmt_number(columns="scaled_float", scale_by=2.5)
+                .fmt_number(columns="compact", compact=True, decimals=15)
+                .fmt_number(columns="sigfig", n_sigfig=18)
+                .to_typst()
+            )
+
+        result = build_typst(df)
+
+        assert result == external("uuid:large-integers.typ")
+        assert len(table_check(result)) == 0
+
+        pandas_result = build_typst(df.to_pandas())
+
+        assert pandas_result == result
+        assert len(table_check(pandas_result)) == 0
+
+    def test_very_large_integer_snapshot(self, table_check):
+        # Int128 values beyond pandas' fixed-width integer limits.
+        value = 123456789012345678901234567890
+        df = pl.DataFrame(
+            {
+                "number": [value, -value],
+                "integer": [value, -value],
+                "currency": [value, -value],
+                "compact": [value, -value],
+                "sigfig": [value, -value],
+            }
+        )
+        result = (
+            TypTable(df)
+            .fmt_number(columns="number")
+            .fmt_integer(columns="integer")
+            .fmt_currency(columns="currency", currency="USD")
+            .fmt_number(columns="compact", compact=True, decimals=15)
+            .fmt_number(columns="sigfig", n_sigfig=33)
+            .to_typst()
+        )
+
+        assert result == external("uuid:very-large-integers.typ")
         assert len(table_check(result)) == 0
 
 

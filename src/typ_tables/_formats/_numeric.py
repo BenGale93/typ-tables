@@ -1,6 +1,7 @@
 """Numeric formatting helper functions."""
 
 import math
+import numbers
 import re
 import typing as t
 from dataclasses import dataclass, replace
@@ -199,9 +200,13 @@ def format_number_fixed_decimals(  # noqa: PLR0913
 
     fmt_spec = f".{decimals}f"
 
-    # Get the formatted `x` value. A `Decimal` is rounded with the rounding mode of
-    # the active `decimal` context, so round half to even here, as float formatting does.
-    if isinstance(value, Decimal):
+    # Get the formatted `x` value. Formatting an integer with `f` converts it to a
+    # float, which loses digits above 2**53, so integers go through `Decimal` instead.
+    # A `Decimal` is rounded with the rounding mode of the active `decimal` context,
+    # so round half to even here, as float formatting does.
+    if isinstance(value, numbers.Integral):
+        value_str = format(Decimal(int(value)), fmt_spec)
+    elif isinstance(value, Decimal):
         with localcontext(Context(rounding=ROUND_HALF_EVEN)):
             value_str = format(value, fmt_spec)
     else:
@@ -308,7 +313,11 @@ def get_number_profile(value: NumericValue, n_sigfig: int) -> tuple[str, int, bo
     exponent to get the decimal mark to the proper location, and (3) a boolean
     value that's True if the value is less than zero (i.e., negative).
     """
-    exact_value: float | Decimal = value if isinstance(value, Decimal) else float(value)
+    # Integers and `Decimal` values are kept exact (a float cannot hold all the
+    # digits of an integer above 2**53), while floats keep their stored value.
+    exact_value: float | Decimal = (
+        _exact_decimal(value) if isinstance(value, (numbers.Integral, Decimal)) else float(value)
+    )
     is_negative = exact_value < 0
     abs_value: float | Decimal = _exact_abs(exact_value)
 
@@ -406,7 +415,7 @@ def is_nan_or_inf(value: float) -> NaNorInf:
         return "inf"
 
 
-def _get_sci_parts(value: float, n_sigfig: int) -> tuple[bool, str, int, int]:
+def _get_sci_parts(value: NumericValue, n_sigfig: int) -> tuple[bool, str, int, int]:
     """Returns the properties for constructing a number in scientific notation."""
     sig_digits, power, is_negative = get_number_profile(value, n_sigfig)
 
@@ -417,7 +426,7 @@ def _get_sci_parts(value: float, n_sigfig: int) -> tuple[bool, str, int, int]:
 
 
 def value_to_scientific_notation(
-    value: float,
+    value: NumericValue,
     decimals: int = 2,
     n_sigfig: int | None = None,
     dec_mark: str = ".",
@@ -443,7 +452,7 @@ def value_to_scientific_notation(
     )
 
 
-def has_sci_order_zero(value: float) -> bool:
+def has_sci_order_zero(value: NumericValue) -> bool:
     return (value >= 1 and value < 10) or (value <= -1 and value > -10) or value == 0  # noqa: PLR2004
 
 
@@ -489,12 +498,31 @@ def value_to_engineering_notation(
     return f"{m_part}E{power_3}"
 
 
+def scale_value(value: float, scale_by: float) -> NumericValue:
+    """Multiply `value` by `scale_by`, keeping integer digits exact.
+
+    Integers stay Python integers for integer scale factors. A finite float factor
+    is applied as the decimal of its shortest repr with enough precision to keep
+    every digit of the product, instead of converting the integer to a float.
+    """
+    if isinstance(value, numbers.Integral):
+        value = int(value)
+    if isinstance(scale_by, numbers.Integral):
+        scale_by = int(scale_by)
+    if isinstance(value, int) and isinstance(scale_by, float) and math.isfinite(scale_by):
+        factor = Decimal(repr(scale_by))
+        precision = len(str(abs(value))) + len(factor.as_tuple().digits) + 2
+        with localcontext(Context(prec=precision, rounding=ROUND_HALF_EVEN)):
+            return Decimal(value) * factor
+    return value * scale_by
+
+
 def _exact_decimal(value: NumericValue) -> Decimal:
     """Get a number's exact value as a `Decimal` (a float's stored value, an integer's digits)."""
     if isinstance(value, Decimal):
         return value
-    if isinstance(value, int):
-        return Decimal(value)
+    if isinstance(value, numbers.Integral):
+        return Decimal(int(value))
     return Decimal(float(value))
 
 
