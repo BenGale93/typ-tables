@@ -45,6 +45,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+* Numeric formatters now keep all digits of integers above `2**53`, including
+  very large positive and negative integers. This covers `fmt_number`,
+  `fmt_integer`, `fmt_currency`, compact output, `n_sigfig`, percentage,
+  scientific, and engineering formatting, as well as integer and float
+  `scale_by` factors.
 * Numeric formatting now rounds once from the stored value instead of through
   intermediate floats. This fixes an `OverflowError` for tiny values (including
   subnormal floats) in `fmt_number(n_sigfig=...)`, `fmt_scientific`,

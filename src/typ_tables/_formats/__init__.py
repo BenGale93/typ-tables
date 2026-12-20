@@ -315,7 +315,7 @@ def _format_numeric_cell(  # noqa: PLR0913
 
     nan_or_inf = _numeric.is_nan_or_inf(value)
 
-    value = value * scale_by
+    value = _numeric.scale_value(value, scale_by)
 
     is_negative = value < 0
 
@@ -619,7 +619,7 @@ class Percentage(CellFormatter[PercentageOptions]):
         if _numeric.is_nan_or_inf(value):
             value_formatted = str(value)
         else:
-            value = value * scale_by
+            value = _numeric.scale_value(value, scale_by)
             value_formatted = _numeric.value_to_decimal_notation(value=value, config=sub_config)
 
             is_positive = value > 0
@@ -676,7 +676,7 @@ class Scientific(CellFormatter[ScientificOptions]):
         if _numeric.is_nan_or_inf(value):
             value_formatted = str(value)
         else:
-            value = value * self.scale_by
+            value = _numeric.scale_value(value, self.scale_by)
             is_positive = value > 0
 
             value_notn = self._to_notation(value, options.dec_mark)
@@ -718,7 +718,7 @@ class Scientific(CellFormatter[ScientificOptions]):
 
         return _apply_pattern(value_formatted, self.pattern)
 
-    def _to_notation(self, value: float, dec_mark: str) -> str:
+    def _to_notation(self, value: _numeric.NumericValue, dec_mark: str) -> str:
         return _numeric.value_to_scientific_notation(
             value=value,
             decimals=self.decimals,
@@ -748,7 +748,7 @@ class Engineering(Scientific):
     force_sign_n: bool
     locale: str | None = None
 
-    def _to_notation(self, value: float, dec_mark: str) -> str:
+    def _to_notation(self, value: _numeric.NumericValue, dec_mark: str) -> str:
         return _numeric.value_to_engineering_notation(
             value=value,
             decimals=self.decimals,
@@ -814,7 +814,7 @@ class Currency(CellFormatter[CurrencyOptions]):
         if _numeric.is_nan_or_inf(value):
             value_formatted = str(value)
         else:
-            value = value * self.scale_by
+            value = _numeric.scale_value(value, self.scale_by)
 
             is_positive = value > 0
 
