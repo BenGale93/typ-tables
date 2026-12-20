@@ -197,6 +197,21 @@ class TestRowIndex:
 
         assert len(warnings) == 0
 
+    @pytest.mark.parametrize("backend", ["polars", "pandas"])
+    def test_fmt_number_by_bool_row_mask(self, table_check, column_selector_data, backend) -> None:
+        df = column_selector_data if backend == "polars" else column_selector_data.to_pandas()
+        table = TypTable(df).fmt_number(columns="revenue", rows=[True, False, True], decimals=0)
+        result = table.to_typst()
+
+        # Only rows 0 and 2 have their `revenue` formatted.
+        assert "[1,200]" in result
+        assert "[950.0]" in result
+        assert "[1,432]" in result
+
+        warnings = table_check(result)
+
+        assert len(warnings) == 0
+
 
 class TestFString:
     def test_add_text(self, table_check):

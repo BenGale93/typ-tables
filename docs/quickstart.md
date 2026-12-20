@@ -118,7 +118,8 @@ Pass `gather=False` if you want to preserve the current column order.
 ## Selecting Rows
 
 Formatting and body/stub styling methods can also accept a `rows` argument. You
-can select rows by index, a list of indices, or a Narwhals expression.
+can select rows by index, a list of indices, a boolean mask with one entry per
+row, or a Narwhals expression.
 
 ```python
 import narwhals as nw
@@ -134,6 +135,9 @@ table = table.fmt_number(columns="revenue", rows=0, decimals=0)
 # Select multiple rows by position.
 table = table.fmt_number(columns="revenue", rows=[0, 2], decimals=0)
 
+# Select rows with a boolean mask (must match the number of rows).
+table = table.fmt_number(columns="revenue", rows=[True, False, True], decimals=0)
+
 # Select rows with a Narwhals expression.
 table = table.tab_style(
     locator=locators.LocBody(rows=nw.col("margin") > 0.4),
@@ -143,6 +147,7 @@ table = table.tab_style(
 
 Row selectors are evaluated against the original data. This means you can style
 or format based on values before formatting changes how those values are shown.
+Boolean masks must not mix booleans with integer positions.
 
 ## Combining Row and Column Selectors
 

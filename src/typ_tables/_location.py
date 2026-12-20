@@ -17,18 +17,21 @@ A ColumnSelector can be either:
     - A list of column indices.
     - A column index.
 """
-RowSelector = nw.Expr | list[int] | int
+RowSelector = nw.Expr | list[int] | list[bool] | int
 """A Type alias for all the types that can be used to select rows.
 
 A RowSelector can be either:
     - A [Narwhals Expression](https://narwhals-dev.github.io/narwhals/api-reference/dataframe/#narwhals.dataframe.DataFrame.filter)
         that filters a DataFrame.
     - A list of row indices.
+    - A list of booleans, one per row, acting as a mask where `True` selects the row.
     - A row index.
 
 Row indices are zero-based positions into the source data. Negative indices
 select from the end (`-1` is the last row), matching column selection. An index
-outside the valid range raises `IndexError`.
+outside the valid range raises `IndexError`. A boolean mask must have one entry
+for every row in the source data; a length mismatch raises `ValueError`, as does
+a list that mixes booleans with integer positions.
 """
 
 
@@ -59,15 +62,37 @@ def resolve_rows(
     if isinstance(selector, int):
         selector = [selector]
     if isinstance(selector, list):
-        n_rows = len(data)
-        resolved_rows = []
-        for index in selector:
-            position = index + n_rows if index < 0 else index
-            if not 0 <= position < n_rows:
-                msg = f"Row index {index} is out of range: the table has {n_rows} rows."
-                raise IndexError(msg)
-            resolved_rows.append(position)
-        return resolved_rows
+        return _resolve_row_list(selector, len(data))
     if selector is None:
         return data.with_row_index()["index"].to_list()
     return data.with_row_index().filter(selector)["index"].to_list()
+
+
+def _resolve_row_list(selector: list[int] | list[bool], n_rows: int) -> list[int]:
+    if any(isinstance(value, bool) for value in selector):
+        return _resolve_bool_mask(selector, n_rows)
+    return _resolve_row_positions(selector, n_rows)
+
+
+def _resolve_bool_mask(selector: list[int] | list[bool], n_rows: int) -> list[int]:
+    if not all(isinstance(value, bool) for value in selector):
+        msg = (
+            "Row selectors can be a list of row positions or a boolean mask, "
+            "but not a mix of booleans and integers."
+        )
+        raise ValueError(msg)
+    if len(selector) != n_rows:
+        msg = f"Boolean row mask has length {len(selector)}, but the table has {n_rows} rows."
+        raise ValueError(msg)
+    return [position for position, selected in enumerate(selector) if selected]
+
+
+def _resolve_row_positions(selector: list[int] | list[bool], n_rows: int) -> list[int]:
+    resolved_rows = []
+    for index in selector:
+        position = index + n_rows if index < 0 else index
+        if not 0 <= position < n_rows:
+            msg = f"Row index {index} is out of range: the table has {n_rows} rows."
+            raise IndexError(msg)
+        resolved_rows.append(position)
+    return resolved_rows
