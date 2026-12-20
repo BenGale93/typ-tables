@@ -180,8 +180,9 @@ tuple-valued keys must be wrapped in a list: `groups=[("North", 2024)]` selects
 that single tuple key, while `groups=("North", 2024)` selects two separate keys.
 Both methods accept `side="top"` or
 `side="bottom"` (default). When no `rowname_col=` is set, grand summaries add
-an unlabelled stub column for their labels. Missing group labels render as
-`"—"` consistently across backends.
+an unlabelled stub column for their labels. Missing group keys render as an
+empty group heading placed after groups with values, and their rows remain in
+the table across all backends.
 
 ## Labels, Headers, Footers, And Spanners
 
