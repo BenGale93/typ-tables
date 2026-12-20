@@ -45,6 +45,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+* Numeric formatting now rounds once from the stored value instead of through
+  intermediate floats. This fixes an `OverflowError` for tiny values (including
+  subnormal floats) in `fmt_number(n_sigfig=...)`, `fmt_scientific`,
+  `fmt_engineering`, compact formatting, and `fmt_bytes`, and removes
+  double-rounding differences such as `32.85` with `n_sigfig=3`.
+  `fmt_engineering` now applies `decimals` to the mantissa, and `fmt_bytes`
+  scales exact byte counts without floating-point division.
 * `fmt_date` and `fmt_datetime` with `date_style="year_week"` now render an
   ISO week date using the week-based year (for example `2021-01-01` renders as
   `2020-W53` instead of `2021-W00`).
