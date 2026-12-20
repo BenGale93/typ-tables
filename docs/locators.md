@@ -25,7 +25,9 @@ summaries. Their `rows=` argument uses `SummaryRowSelector`, accepting summary
 row labels or zero-based positions. Positions follow rendered order, with top
 rows before bottom rows. Group summary locators also accept `groups=`; keys are
 matched using their original values (so `1` and `"1"` remain distinct), `None`
-selects all groups, and `[None]` selects a group whose key is missing.
+selects all groups, and `[None]` selects a group whose key is missing. Row
+groups with missing keys render as an empty heading placed after groups with
+values.
 
 Strings and bytes are treated as scalar group keys, but tuple-valued keys must be
 wrapped in a list. For example, `groups=[("North", 2024)]` selects that single

@@ -71,7 +71,7 @@ class GroupRowInfo:
         if self.group_label is not None:
             return self.group_label
         if self.group_id is None:
-            return _constants.MISSING_GROUP_LABEL
+            return ""
         return str(self.group_id)
 
 
@@ -80,16 +80,22 @@ class GroupRows(list[GroupRowInfo]):
 
     @classmethod
     def from_data(cls, data: ttypes.Data[IntoDataFrame], group_key: str) -> t.Self:
-        """Create an instance from the underlying data."""
+        """Create an instance from the underlying data.
+
+        Missing group keys are normalised to `None` and placed after groups
+        with values.
+        """
         group_map: dict[ttypes.GroupKey, list[int]] = {}
         group_values = data[group_key].to_list()
         row_indices = data[_constants.ROW_INDEX].to_list()
         for group, row_index in zip(group_values, row_indices, strict=True):
             group_map.setdefault(normalize_group_key(group), []).append(row_index)
 
-        return cls(
-            [GroupRowInfo(group_id=group_id, indices=ind) for group_id, ind in group_map.items()]
-        )
+        group_rows = [
+            GroupRowInfo(group_id=group_id, indices=ind) for group_id, ind in group_map.items()
+        ]
+        group_rows.sort(key=lambda group_row: group_row.group_id is None)
+        return cls(group_rows)
 
     def indices_map(self, n: int) -> list[tuple[int, GroupRowInfo | None]]:
         """Return pairs of row index, group label for all rows in data.
@@ -166,10 +172,8 @@ class Stub:
             return
 
         for group_row in self.group_rows:
+            if group_row.group_id is None:
+                group_row.group_label = ""
+                continue
             first_index = group_row.indices[0]
-            cell_content = data.item(row=first_index, column=rowgroup_var)
-            group_row.group_label = (
-                _constants.MISSING_GROUP_LABEL
-                if is_missing_value(cell_content)
-                else str(cell_content)
-            )
+            group_row.group_label = str(data.item(row=first_index, column=rowgroup_var))

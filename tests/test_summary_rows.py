@@ -15,7 +15,7 @@ class TestGroupRowInfoName:
     def test_name_fallbacks(self):
         assert GroupRowInfo(group_id="a", group_label="Group A").name == "Group A"
         assert GroupRowInfo(group_id="a").name == "a"
-        assert GroupRowInfo(group_id=None).name == "—"
+        assert GroupRowInfo(group_id=None).name == ""
 
 
 class TestResolveSummaryRowPositions:
@@ -397,11 +397,34 @@ class TestGroupSummaryRows:
         )
         result = table.to_typst()
 
-        assert result.count("[—]") == 1
-        assert "[None]" not in result
-        assert "[nan]" not in result
+        assert "[#table.cell(colspan: 2, stroke: (bottom: 1pt))[]]" in result
         assert result.count("[Total]") == 1
         assert "[4]" in result
+
+        warnings = table_check(result)
+
+        assert len(warnings) == 0
+
+    @pytest.mark.parametrize("backend", ["polars", "pandas"])
+    def test_missing_group_summary_rows_render_last(self, table_check, backend):
+        df = pl.DataFrame(
+            {
+                "g": [None, "a", None],
+                "row": ["r1", "r2", "r3"],
+                "x": [10, 20, 30],
+            }
+        )
+        native = df if backend == "polars" else df.to_pandas()
+        table = TypTable(native, rowname_col="row", groupname_col="g").summary_rows(
+            fns={"Total": nw.col("x").sum()}
+        )
+        result = table.to_typst()
+        missing_heading = "[#table.cell(colspan: 2, stroke: (bottom: 1pt))[]]"
+
+        assert result.count(missing_heading) == 1
+        assert result.count("[Total]") == 2
+        assert result.index("[r2]") < result.index(missing_heading) < result.index("[r1]")
+        assert result.index("[r1]") < result.index("[r3]") < result.index("[40]")
 
         warnings = table_check(result)
 
@@ -592,7 +615,42 @@ class TestSummaryStyling:
         result = table.to_typst()
 
         assert result.count("fill: red") == 1
-        assert "[—]" in result
+        assert result.count("#text(fill: red)[]") == 1
+
+        warnings = table_check(result)
+
+        assert len(warnings) == 0
+
+    @pytest.mark.parametrize("backend", ["polars", "pandas"])
+    def test_style_missing_group_summary_rows(self, table_check, backend):
+        df = pl.DataFrame(
+            {
+                "g": [None, "a", None],
+                "row": ["r1", "r2", "r3"],
+                "x": [10, 20, 30],
+            }
+        )
+        native = df if backend == "polars" else df.to_pandas()
+        table = (
+            TypTable(native, rowname_col="row", groupname_col="g")
+            .summary_rows(fns={"Total": nw.col("x").sum()})
+            .tab_style(
+                locator=locators.LocSummary(groups=[None]),
+                cell=style.CellStyle(fill="red"),
+            )
+            .tab_style(
+                locator=locators.LocSummaryStub(groups=[None]),
+                text=style.TextStyle(fill="blue"),
+            )
+        )
+        result = table.to_typst()
+        missing_heading = "[#table.cell(colspan: 2, stroke: (bottom: 1pt))[]]"
+
+        assert result.count("fill: red") == 1
+        assert result.count("fill: blue") == 1
+        assert result.index(missing_heading) < result.index("fill: red")
+        assert result.index(missing_heading) < result.index("fill: blue")
+        assert "[40]" in result
 
         warnings = table_check(result)
 

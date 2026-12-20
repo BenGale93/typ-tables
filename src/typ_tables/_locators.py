@@ -337,9 +337,10 @@ class StyledLocRowGroup(StyledLoc):
 class LocRowGroup:
     """Select row-group label cells.
 
-    Row-group labels are created from `groupname_col`. By default, all row-group
-    labels are selected. Use `group` to limit styling to one or more group
-    labels.
+    Row-group labels are created from `groupname_col`. Missing group keys
+    render as an empty heading placed after groups with values. By default, all
+    row-group labels are selected. Use `group` to limit styling to one or more
+    group labels.
     """
 
     group: GroupKey | t.Sequence[GroupKey] | None = None

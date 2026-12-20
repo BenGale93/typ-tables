@@ -109,7 +109,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Row groups now support missing, empty, and non-string group keys with
   type-preserving group matching. Previously non-string keys could raise a
   `KeyError` and rows with a missing group key were dropped from the rendered
-  body. Missing group labels now render consistently as `—` across backends.
+  body. Missing group keys now render consistently across backends as an empty
+  group heading placed after groups with values, with all of their rows kept
+  in the body.
 * Summary expressions using Narwhals column selectors (for example
   `selectors.numeric().sum()`) now resolve against source columns only and no
   longer include the internal row-index column.
