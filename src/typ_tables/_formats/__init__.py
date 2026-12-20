@@ -894,7 +894,7 @@ class Date(CellFormatter[None]):
             raise ValueError(msg)  # noqa: TRY004
 
         # Format the date object using the `date_style`; this also handles the
-        # `year_quarter` style, which `strftime` cannot express
+        # `year_week` and `year_quarter` styles, which `strftime` cannot express
         value_formatted = _datetime.format_date(value, self.date_style)
 
         return _apply_pattern(value_formatted, self.pattern)
@@ -1017,8 +1017,8 @@ class Datetime(CellFormatter[None]):
         if self.format_str is not None:
             value_formatted = value.strftime(self.format_str)
         else:
-            # Format the date component; this also handles the `year_quarter`
-            # style, which `strftime` cannot express
+            # Format the date component; this also handles the `year_week` and
+            # `year_quarter` styles, which `strftime` cannot express
             date_formatted = _datetime.format_date(value, self.date_style)
 
             # Get the time format string based on the `time_style` value

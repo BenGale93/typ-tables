@@ -23,7 +23,6 @@ def get_date_format(date_style: ttypes.DateStyle) -> str:
         "day": "%d",
         "year.mn.day": "%Y/%m/%d",
         "y.mn.day": "%y/%m/%d",
-        "year_week": "%Y-W%W",
     }
 
     if date_style not in date_formats:
@@ -38,10 +37,16 @@ def format_date(value: date, date_style: ttypes.DateStyle) -> str:
 
     `strftime` has no portable quarter directive (`%q` is not a Python format
     code), so the `year_quarter` style is computed explicitly rather than via
-    `get_date_format`. `%Y` is also not consistently zero-padded across
-    platforms for years below 1000, so the year is formatted explicitly.
+    `get_date_format`. The `year_week` style is an ISO week date, which uses
+    the ISO week-based year rather than the calendar year. `%Y` is also not
+    consistently zero-padded across platforms for years below 1000, so the year
+    is formatted explicitly.
     """
     padded_year = f"{value.year:04d}"
+
+    if date_style == "year_week":
+        iso_year, iso_week, _ = value.isocalendar()
+        return f"{iso_year:04d}-W{iso_week:02d}"
 
     if date_style == "year_quarter":
         quarter = (value.month - 1) // 3 + 1

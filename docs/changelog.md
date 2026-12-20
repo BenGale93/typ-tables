@@ -45,6 +45,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+* `fmt_date` and `fmt_datetime` with `date_style="year_week"` now render an
+  ISO week date using the week-based year (for example `2021-01-01` renders as
+  `2020-W53` instead of `2021-W00`).
 * `fmt_time` now accepts `datetime` values and ISO strings in `HH:MM`,
   `HH:MM:SS`, and `YYYY-MM-DD HH:MM:SS` form. Strings without an `HH:MM`
   component raise `ValueError`, date-only strings raise an error pointing to
