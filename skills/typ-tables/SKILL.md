@@ -65,8 +65,10 @@ Many methods accept `columns=` and some accept `rows=`.
 
 - Columns can be selected by source column name, integer position, list, or
   Narwhals selector such as `ncs.numeric()`.
-- Rows can be selected by integer position, list of positions, or Narwhals
-  expression such as `nw.col("margin") > 0.4`.
+- Rows can be selected by integer position, list of positions, boolean mask
+  (one entry per row, without mixing booleans and integer positions; scalar
+  booleans are not accepted), or Narwhals expression such as
+  `nw.col("margin") > 0.4`.
 - Selectors use source column names, not labels produced by `cols_label()`.
 - Row expressions are evaluated against the original data before display
   formatting.

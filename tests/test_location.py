@@ -120,11 +120,22 @@ class TestResolveColumnsWithRowIndex:
         assert _location.resolve_columns(table._df, 3) == ["price"]
 
 
-@pytest.fixture
-# pyrefly: ignore [bad-specialization]
-def row_data() -> nw.DataFrame[pl.DataFrame]:
+@pytest.fixture(params=["polars", "pandas"])
+def row_data(request):
+    if request.param == "polars":
+        # pyrefly: ignore [no-matching-overload]
+        return nw.from_native(pl.DataFrame({"data": [1, 2, 3, 4, 5]}), eager_only=True)
     # pyrefly: ignore [no-matching-overload]
-    return nw.from_native(pl.DataFrame({"data": [1, 2, 3, 4, 5]}), eager_only=True)
+    return nw.from_native(pd.DataFrame({"data": [1, 2, 3, 4, 5]}), eager_only=True)
+
+
+@pytest.fixture(params=["polars", "pandas"])
+def empty_row_data(request):
+    if request.param == "polars":
+        # pyrefly: ignore [no-matching-overload]
+        return nw.from_native(pl.DataFrame({"data": []}), eager_only=True)
+    # pyrefly: ignore [no-matching-overload]
+    return nw.from_native(pd.DataFrame({"data": []}), eager_only=True)
 
 
 class TestResolveRows:
@@ -154,3 +165,35 @@ class TestResolveRows:
     def test_resolve_rows_negative_out_of_range(self, row_data):
         with pytest.raises(IndexError):
             _location.resolve_rows(row_data, -6)
+
+    def test_resolve_rows_bool_mask_all_true(self, row_data):
+        assert _location.resolve_rows(row_data, [True, True, True, True, True]) == [0, 1, 2, 3, 4]
+
+    def test_resolve_rows_bool_mask_all_false(self, row_data):
+        assert _location.resolve_rows(row_data, [False, False, False, False, False]) == []
+
+    def test_resolve_rows_bool_mask_mixed_true(self, row_data):
+        assert _location.resolve_rows(row_data, [False, True, False, True, False]) == [1, 3]
+
+    def test_resolve_rows_bool_mask_length_mismatch(self, row_data):
+        with pytest.raises(ValueError, match="mask has length 2, but the table has 5 rows"):
+            _location.resolve_rows(row_data, [True, False])
+
+    def test_resolve_rows_rejects_mixed_bools_and_ints(self, row_data):
+        with pytest.raises(ValueError, match="not a mix of booleans and integers"):
+            _location.resolve_rows(row_data, [True, 1, False, False, False])
+
+    def test_resolve_rows_rejects_scalar_bool(self, row_data):
+        with pytest.raises(ValueError, match="Scalar boolean row selectors"):
+            _location.resolve_rows(row_data, selector=True)
+        with pytest.raises(ValueError, match="Scalar boolean row selectors"):
+            _location.resolve_rows(row_data, selector=False)
+
+
+def test_resolve_rows_empty_table_with_empty_mask(empty_row_data):
+    assert _location.resolve_rows(empty_row_data, []) == []
+
+
+def test_resolve_rows_empty_table_rejects_nonempty_mask(empty_row_data):
+    with pytest.raises(ValueError, match="mask has length 1, but the table has 0 rows"):
+        _location.resolve_rows(empty_row_data, [True])

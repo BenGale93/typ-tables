@@ -45,6 +45,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+* Boolean lists passed to `rows=` are now treated as full-table masks instead
+  of integer row positions. The mask must have one entry per row; mixing
+  booleans with integer positions or passing a scalar boolean raises
+  `ValueError`.
 * `tab_spanner_delim()` now gives generated spanners unique IDs when a label
   repeats across levels or matches an existing spanner ID. The label remains
   unchanged, and colliding IDs get a deterministic numeric suffix such as

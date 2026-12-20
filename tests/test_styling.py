@@ -243,6 +243,23 @@ class TestStyleBody:
 
         assert len(warnings) == 0
 
+    @pytest.mark.parametrize("backend", ["polars", "pandas"])
+    def test_fill_body_by_bool_row_mask(self, table_check, column_selector_data, backend) -> None:
+        df = column_selector_data if backend == "polars" else column_selector_data.to_pandas()
+        table = TypTable(df).tab_style(
+            cell=style.CellStyle(fill="red"),
+            locator=locators.LocBody(columns="product", rows=[True, False, True]),
+        )
+        result = table.to_typst()
+
+        assert "[#table.cell(fill: red, stroke: (bottom: 0.6pt))[Apples]]" in result
+        assert "[#table.cell(fill: red, stroke: (bottom: 0.6pt))[Bananas]]" not in result
+        assert "[#table.cell(fill: red, stroke: (bottom: 0.6pt))[Pears]]" in result
+
+        warnings = table_check(result)
+
+        assert len(warnings) == 0
+
     def test_fill_body_based_on_list(self, table_check, basic_data) -> None:
         alignment: list[ttypes.Auto | ttypes.Alignment] = [
             "left",
