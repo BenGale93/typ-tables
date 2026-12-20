@@ -147,7 +147,8 @@ table = table.tab_style(
 
 Row selectors are evaluated against the original data. This means you can style
 or format based on values before formatting changes how those values are shown.
-Boolean masks must not mix booleans with integer positions.
+Boolean masks must not mix booleans with integer positions, and a scalar boolean
+is not accepted.
 
 ## Combining Row and Column Selectors
 

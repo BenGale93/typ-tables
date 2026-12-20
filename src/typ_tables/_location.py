@@ -31,7 +31,8 @@ Row indices are zero-based positions into the source data. Negative indices
 select from the end (`-1` is the last row), matching column selection. An index
 outside the valid range raises `IndexError`. A boolean mask must have one entry
 for every row in the source data; a length mismatch raises `ValueError`, as does
-a list that mixes booleans with integer positions.
+a list that mixes booleans with integer positions. A scalar boolean is not
+accepted; pass a full boolean mask or an integer row index instead.
 """
 
 
@@ -59,6 +60,12 @@ def resolve_rows(
     data: ttypes.Data[IntoDataFrame], selector: RowSelector | None = None
 ) -> list[int]:
     """Resolve the rows the selector expression is selecting."""
+    if isinstance(selector, bool):
+        msg = (
+            "Scalar boolean row selectors are not supported. "
+            "Pass a list of booleans as a row mask, or an integer row index."
+        )
+        raise ValueError(msg)  # noqa: TRY004
     if isinstance(selector, int):
         selector = [selector]
     if isinstance(selector, list):

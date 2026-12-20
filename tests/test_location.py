@@ -183,6 +183,12 @@ class TestResolveRows:
         with pytest.raises(ValueError, match="not a mix of booleans and integers"):
             _location.resolve_rows(row_data, [True, 1, False, False, False])
 
+    def test_resolve_rows_rejects_scalar_bool(self, row_data):
+        with pytest.raises(ValueError, match="Scalar boolean row selectors"):
+            _location.resolve_rows(row_data, selector=True)
+        with pytest.raises(ValueError, match="Scalar boolean row selectors"):
+            _location.resolve_rows(row_data, selector=False)
+
 
 def test_resolve_rows_empty_table_with_empty_mask(empty_row_data):
     assert _location.resolve_rows(empty_row_data, []) == []
