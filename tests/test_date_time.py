@@ -63,6 +63,36 @@ def test_date(table_check, args, result):
     assert len(warnings) == 0
 
 
+def test_date_year_week_iso_boundaries(table_check):
+    df = pl.DataFrame(
+        {
+            "date": [
+                date(2021, 1, 1),
+                date(2020, 12, 31),
+                date(2019, 12, 30),
+                date(2018, 12, 31),
+                date(999, 12, 31),
+                date(1, 1, 1),
+            ],
+        }
+    )
+
+    table = TypTable(df).fmt_date(date_style="year_week")
+    typst_table = table.to_typst()
+
+    assert "[2021-W00]" not in typst_table
+    assert "[2020-W53]" in typst_table
+    assert "[2020-W01]" in typst_table
+    assert "[2019-W01]" in typst_table
+    assert "[1000-W01]" in typst_table
+    assert "[0001-W01]" in typst_table
+    assert typst_table == external("uuid:date-year-week-iso.typ")
+
+    warnings = table_check(typst_table)
+
+    assert len(warnings) == 0
+
+
 def test_date_year_quarter(table_check):
     df = pl.DataFrame(
         {
@@ -335,6 +365,10 @@ def test_time_unrelated_object_unchanged(table_check):
             {"date_style": "year_quarter", "time_style": "iso"},
             external("uuid:year-quarter-datetime.typ"),
         ),
+        (
+            {"date_style": "year_week", "time_style": "iso"},
+            external("uuid:year-week-datetime.typ"),
+        ),
         ({"sep": " - "}, external("uuid:sep-dash.typ")),
         ({"sep": "T"}, external("uuid:sep-t.typ")),
         ({"pattern": "Datetime: {x}"}, external("uuid:datetime-pattern.typ")),
@@ -347,6 +381,7 @@ def test_time_unrelated_object_unchanged(table_check):
         "dmy-hp",
         "year-iso",
         "year-quarter",
+        "year-week",
         "sep-dash",
         "sep-t",
         "pattern",
@@ -369,6 +404,34 @@ def test_datetime(table_check, args, result):
     typst_table = table.to_typst()
 
     assert typst_table == result
+
+    warnings = table_check(typst_table)
+
+    assert len(warnings) == 0
+
+
+def test_datetime_year_week_iso_boundaries(table_check):
+    df = pl.DataFrame(
+        {
+            "datetime": [
+                datetime(2021, 1, 1, 0, 0, 0),
+                datetime(2020, 12, 31, 23, 59, 59),
+                datetime(2019, 12, 30, 12, 0, 0),
+                datetime(2018, 12, 31, 9, 30, 0),
+                datetime(999, 12, 31, 9, 30, 0),
+            ],
+        }
+    )
+
+    table = TypTable(df).fmt_datetime(date_style="year_week")
+    typst_table = table.to_typst()
+
+    assert "[2020-W53 00:00:00]" in typst_table
+    assert "[2020-W53 23:59:59]" in typst_table
+    assert "[2020-W01 12:00:00]" in typst_table
+    assert "[2019-W01 09:30:00]" in typst_table
+    assert "[1000-W01 09:30:00]" in typst_table
+    assert typst_table == external("uuid:datetime-year-week-iso.typ")
 
     warnings = table_check(typst_table)
 
