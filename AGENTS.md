@@ -5,10 +5,12 @@ markup. The public builder is `TypTable` in `src/typ_tables/__init__.py`.
 
 ## Non-obvious environment details
 
-- `just` uses `set dotenv-required`, but `.env` is gitignored. If `just` fails
-  because `.env` is missing, create an empty `.env`.
+- System `python` is Python 2.7; run ad-hoc Python with `uv run python`
+  (or `.venv/bin/python`).
 - Plain `just` runs `lint type_check test` and `lint` rewrites files
-  (`ruff format`, `ruff check --fix`). Use `just check` for a read-only check.
+  (`ruff format`, `ruff check --fix`). Use `just lint && just check` to format,
+  lint, type check, and test; `just check` alone is read-only and fails if any
+  files need formatting.
 - `just test` enforces 100% branch coverage after pytest, so a focused run like
   `just test -k styling` fails the coverage gate. Use
   `uv run pytest tests/ -k <expr>` for focused runs, and run full `just test`
@@ -17,6 +19,16 @@ markup. The public builder is `TypTable` in `src/typ_tables/__init__.py`.
   uses the lowest allowed direct dependency versions; CI also reruns tests
   against the highest bounds. Don't rely on APIs newer than the declared
   minimums (for example `narwhals>=2.7.0`).
+
+## Code style and design decisions
+
+- Avoid `t.cast`; model resolved state with concrete typed dataclasses or
+  typed helpers.
+- Keep inline comments sparse and limited to non-obvious invariants. Prefer
+  clear naming and docstrings over narrating each change.
+- When a change involves a public API design choice, typing/refactor strategy,
+  or other judgment call, present 2–3 options with trade-offs and wait for the
+  user's preference before implementing.
 
 ## Codebase invariants
 
@@ -70,8 +82,10 @@ markup. The public builder is `TypTable` in `src/typ_tables/__init__.py`.
 - `docs/changelog.md` is a tracked copy of the root `CHANGELOG.md`. Edit only
   `CHANGELOG.md` and run `just sync_changelog` to update the copy.
 - Add user-visible changes under `## Unreleased` in `CHANGELOG.md` using Keep a
-  Changelog categories. `just release X.Y.Z` promotes that section, commits,
-  and tags; the release workflow requires a matching `## X.Y.Z ` heading.
+  Changelog categories. Changelog entries are user-facing only; omit internal
+  tooling and dev-dependency changes. `just release X.Y.Z` promotes that
+  section, commits, and tags; the release workflow requires a matching
+  `## X.Y.Z ` heading.
 - API docs are mkdocstrings directives in `docs/*.md` pulling from docstrings
   in `src/` (Google style). Public `TypTable` methods are listed individually
   in `docs/typ_table.md`, so add a `::: typ_tables.TypTable.<method>` entry when
@@ -83,5 +97,8 @@ markup. The public builder is `TypTable` in `src/typ_tables/__init__.py`.
 
 - Use short imperative commit subjects without Conventional Commit prefixes,
   and keep each commit to one logical change.
-- Before finishing, ensure `just check` passes and address the PR checklist
+- PR descriptions should explain what reviewers should focus on: design
+  decisions, deviations from the ticket, edge cases, and test evidence — not
+  just restate the ticket or docs.
+- Before finishing, run `just lint && just check` and address the PR checklist
   (changelog entry, docs, tests, and snapshot updates).
