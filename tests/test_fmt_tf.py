@@ -110,21 +110,50 @@ def test_fmt_tf_all_boolean_columns(table_check):
     assert len(warnings) == 0
 
 
-def test_fmt_tf_non_boolean_column_raises():
-    """Test that fmt_tf raises ValueError for non-boolean values."""
-    df = pl.DataFrame(
-        {
-            "mixed": [True, False, True, None],
-        }
+def test_fmt_tf_non_boolean_values_unchanged(table_check):
+    """Test that fmt_tf leaves non-boolean values unchanged."""
+    df = pl.DataFrame({"value": ["hello", "world", None]})
+
+    result = (
+        TypTable(df)
+        .fmt_tf(columns="value", tf_style="yes-no", pattern="Value: {x}", na_val="NA")
+        .to_typst()
     )
-    # Manually inject a non-boolean value
-    df = df.with_columns(pl.col("mixed").cast(pl.String))
-    df = df.with_columns(pl.lit("not_a_bool").alias("mixed"))
 
-    table = TypTable(df).fmt_tf(columns="mixed")
+    assert "[hello]" in result
+    assert "[world]" in result
+    assert "[NA]" in result
+    assert "Value:" not in result
+    assert len(table_check(result)) == 0
 
-    with pytest.raises(ValueError, match="Expected boolean value or NA"):
-        table.to_typst()
+
+def test_fmt_tf_mixed_values_only_formats_booleans(table_check):
+    """Test fmt_tf format booleans in a mixed object column and leave other values alone."""
+    df = pd.DataFrame({"value": pd.Series([True, False, "hello", 10, None], dtype=object)})
+
+    result = (
+        TypTable(df)
+        .fmt_tf(columns="value", tf_style="yes-no", pattern="Value: {x}", na_val="NA")
+        .to_typst()
+    )
+
+    assert "Value: yes" in result
+    assert "Value: no" in result
+    assert "[hello]" in result
+    assert "Value: hello" not in result
+    assert "[10]" in result
+    assert "Value: 10" not in result
+    assert "[NA]" in result
+    assert "Value: NA" not in result
+    assert len(table_check(result)) == 0
+
+
+def test_fmt_tf_value_leaves_non_boolean_unchanged():
+    """Test Tf.fmt_value returns non-boolean values as strings without applying pattern."""
+    formatter = Tf(pattern="[{x}]")
+
+    assert formatter.fmt_value("hello", None) == "hello"
+    assert formatter.fmt_value(10, None) == "10"
 
 
 def test_fmt_tf_invalid_tf_style():
@@ -136,6 +165,16 @@ def test_fmt_tf_invalid_tf_style():
     )
 
     table = TypTable(df).fmt_tf(columns="bool", tf_style="invalid-style")  # type: ignore [bad-argument-type]
+
+    with pytest.raises(ValueError, match="Invalid `tf_style`"):
+        table.to_typst()
+
+
+def test_fmt_tf_invalid_tf_style_with_non_boolean_values():
+    """Test that invalid tf_style still raises when no values are booleans."""
+    df = pl.DataFrame({"value": ["hello"]})
+
+    table = TypTable(df).fmt_tf(columns="value", tf_style="invalid-style")  # type: ignore [bad-argument-type]
 
     with pytest.raises(ValueError, match="Invalid `tf_style`"):
         table.to_typst()

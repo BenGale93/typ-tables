@@ -1387,6 +1387,51 @@ def test_string_column_fmt_numeric_and_integer(table_check):
     assert len(warnings) == 0
 
 
+NUMERIC_FORMATTER_CASES: list[tuple[str, dict[str, object]]] = [
+    ("fmt_number", {}),
+    ("fmt_integer", {}),
+    ("fmt_fraction", {}),
+    ("fmt_percentage", {}),
+    ("fmt_scientific", {}),
+    ("fmt_engineering", {}),
+    ("fmt_currency", {"currency": "USD"}),
+    ("fmt_bytes", {}),
+]
+
+
+@pytest.mark.parametrize(("method", "kwargs"), NUMERIC_FORMATTER_CASES)
+@pytest.mark.parametrize("backend", ["polars", "pandas"])
+def test_numeric_formatters_leave_booleans_unchanged(table_check, method, kwargs, backend):
+    if backend == "polars":
+        df = pl.DataFrame(
+            {
+                "flag": [True, False, None],
+                "number": [1.5, 2.5, None],
+            }
+        )
+    else:
+        df = pd.DataFrame(
+            {
+                "mixed": pd.Series([True, False, 1.5, "text", None], dtype=object),
+                "nullable": pd.Series([True, False, None, None, None], dtype="boolean"),
+                "numpy_bool": pd.Series([np.True_, np.False_, None, None, None], dtype=object),
+            }
+        )
+
+    result = getattr(TypTable(df), method)(pattern="Value: {x}", **kwargs).to_typst()
+
+    assert "[True]" in result
+    assert "[False]" in result
+    assert "[Value: True]" not in result
+    assert "[Value: False]" not in result
+    assert "[Value:" in result
+    if backend == "pandas":
+        assert "[text]" in result
+        assert "[Value: text]" not in result
+
+    assert len(table_check(result)) == 0
+
+
 @pytest.mark.parametrize(
     ("args", "result"),
     [

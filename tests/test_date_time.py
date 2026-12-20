@@ -1,5 +1,6 @@
 from datetime import date, datetime, time
 
+import pandas as pd
 import polars as pl
 import pytest
 from inline_snapshot import external
@@ -186,12 +187,38 @@ def test_date_from_string(table_check):
     assert len(warnings) == 0
 
 
-def test_date_invalid_object():
-    df = pl.DataFrame({"date": [10]})
+@pytest.mark.parametrize("backend", ["polars", "pandas"])
+def test_date_unrelated_object_unchanged(table_check, backend):
+    if backend == "polars":
+        df = pl.DataFrame({"date": [10]})
+    else:
+        df = pd.DataFrame({"date": pd.Series([date(2024, 1, 2), 10, None], dtype=object)})
+
+    result = TypTable(df).fmt_date(pattern="Date: {x}").to_typst()
+
+    assert "[10]" in result
+    assert "[Date: 10]" not in result
+    if backend == "pandas":
+        assert "[Date: 2024-01-02]" in result
+    else:
+        assert "Date:" not in result
+    assert len(table_check(result)) == 0
+
+
+@pytest.mark.parametrize(
+    ("value", "match"),
+    [
+        ("not-a-date", "Invalid isoformat string"),
+        ("2024-13-01", "month must be"),
+    ],
+    ids=["not-a-date", "invalid-month"],
+)
+def test_date_invalid_string_raises(value, match):
+    df = pl.DataFrame({"date": [value]})
 
     table = TypTable(df).fmt_date()
 
-    with pytest.raises(ValueError, match="Invalid date object"):
+    with pytest.raises(ValueError, match=match):
         table.to_typst()
 
 
@@ -335,14 +362,24 @@ def test_time_invalid_string_raises(value):
         table.to_typst()
 
 
-def test_time_unrelated_object_unchanged(table_check):
-    df = pl.DataFrame({"time": [10]})
+@pytest.mark.parametrize("backend", ["polars", "pandas"])
+def test_time_unrelated_object_unchanged(table_check, backend):
+    if backend == "polars":
+        df = pl.DataFrame({"time": [10]})
+    else:
+        df = pd.DataFrame({"time": pd.Series([time(14, 35), 10, date(2024, 1, 2)], dtype=object)})
 
     table = TypTable(df).fmt_time(pattern="Time: {x}")
     typst_table = table.to_typst()
 
     assert "[10]" in typst_table
-    assert "Time:" not in typst_table
+    assert "[Time: 10]" not in typst_table
+    if backend == "pandas":
+        assert "[Time: 14:35:00]" in typst_table
+        assert r"[2024\-01\-02]" in typst_table
+        assert "[Time: 2024-01-02]" not in typst_table
+    else:
+        assert "Time:" not in typst_table
 
     warnings = table_check(typst_table)
 
@@ -510,17 +547,53 @@ def test_datetime_with_format_str(table_check):
     assert len(warnings) == 0
 
 
-def test_datetime_invalid_object():
-    df = pl.DataFrame({"datetime": [10]})
+@pytest.mark.parametrize("backend", ["polars", "pandas"])
+def test_datetime_unrelated_object_unchanged(table_check, backend):
+    if backend == "polars":
+        df = pl.DataFrame({"datetime": [10]})
+    else:
+        df = pd.DataFrame(
+            {
+                "datetime": pd.Series(
+                    [datetime(2024, 1, 2, 14, 35), 10, date(2024, 1, 2)],
+                    dtype=object,
+                )
+            }
+        )
+
+    result = TypTable(df).fmt_datetime(pattern="Datetime: {x}").to_typst()
+
+    assert "[10]" in result
+    assert "[Datetime: 10]" not in result
+    if backend == "pandas":
+        assert "[Datetime: 2024-01-02 14:35:00]" in result
+        assert r"[2024\-01\-02]" in result
+        assert "[Datetime: 2024-01-02]" not in result
+    else:
+        assert "Datetime:" not in result
+    assert len(table_check(result)) == 0
+
+
+@pytest.mark.parametrize(
+    ("value", "match"),
+    [
+        ("not-a-datetime", "Invalid isoformat string"),
+        ("2024-01-02 25:00:00", "hour must be"),
+    ],
+    ids=["not-a-datetime", "invalid-hour"],
+)
+def test_datetime_invalid_string_raises(value, match):
+    df = pl.DataFrame({"datetime": [value]})
 
     table = TypTable(df).fmt_datetime()
 
-    with pytest.raises(ValueError, match="Invalid datetime object"):
+    with pytest.raises(ValueError, match=match):
         table.to_typst()
 
 
-def test_date_invalid_style():
-    df = pl.DataFrame({"date": [date(2000, 1, 1)]})
+@pytest.mark.parametrize("values", [[date(2000, 1, 1)], [10]], ids=["date", "unrelated"])
+def test_date_invalid_style(values):
+    df = pl.DataFrame({"date": values})
 
     table = TypTable(df).fmt_date(date_style="invalid_style")  # type: ignore [bad-argument-type]
 
@@ -528,12 +601,35 @@ def test_date_invalid_style():
         table.to_typst()
 
 
-def test_time_invalid_style():
-    df = pl.DataFrame({"time": [time(12, 0, 0)]})
+@pytest.mark.parametrize("values", [[time(12, 0, 0)], [10]], ids=["time", "unrelated"])
+def test_time_invalid_style(values):
+    df = pl.DataFrame({"time": values})
 
     table = TypTable(df).fmt_time(time_style="invalid_style")  # type: ignore [bad-argument-type]
 
     with pytest.raises(ValueError, match="time_style must be one of"):
+        table.to_typst()
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "match"),
+    [
+        ({"date_style": "invalid_style"}, "date_style must be one of"),
+        ({"time_style": "invalid_style"}, "time_style must be one of"),
+    ],
+    ids=["date-style", "time-style"],
+)
+@pytest.mark.parametrize(
+    "values",
+    [[datetime(2024, 1, 2, 14, 35)], [10]],
+    ids=["datetime", "unrelated"],
+)
+def test_datetime_invalid_style(values, kwargs, match):
+    df = pl.DataFrame({"datetime": values})
+
+    table = TypTable(df).fmt_datetime(**kwargs)  # type: ignore [bad-argument-type]
+
+    with pytest.raises(ValueError, match=match):
         table.to_typst()
 
 

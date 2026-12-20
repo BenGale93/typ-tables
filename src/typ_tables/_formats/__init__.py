@@ -146,6 +146,7 @@ def _format_by_cell(
 
 
 def _coerce_value_to_numeric(value: object) -> float | int | str | None:
+    value = normalize_scalar(value)
     if isinstance(value, str):
         try:
             return float(value)
@@ -154,7 +155,7 @@ def _coerce_value_to_numeric(value: object) -> float | int | str | None:
     elif value is None:
         return value
     elif isinstance(value, numbers.Integral):
-        return int(value)
+        return str(value) if isinstance(value, bool) else int(value)
     elif isinstance(value, numbers.Real):
         return float(value)
     else:  # pragma: no cover
@@ -867,7 +868,8 @@ class Date(CellFormatter[None]):
 
     Format input values to date values using one of 17 preset date styles.
     Input can be in the form of `date` type or as an ISO-8601 string
-    (in the form of `YYYY-MM-DD HH:MM:SS` or `YYYY-MM-DD`).
+    (in the form of `YYYY-MM-DD HH:MM:SS` or `YYYY-MM-DD`). Values of
+    unrelated types are left unchanged.
     """
 
     date_style: ttypes.DateStyle = "iso"
@@ -876,6 +878,7 @@ class Date(CellFormatter[None]):
     def resolve_options(self, locale: _locale.Locale | None) -> None:
         # Date/time localization (CLDR patterns, names, and ordering) is deferred to #52.
         _ = locale
+        _datetime.validate_date_style(self.date_style)
 
     def fmt_value(self, value: object, options: None) -> str | None:
         """Formats an individual value."""
@@ -888,10 +891,9 @@ class Date(CellFormatter[None]):
             # Convert the ISO date string to a date object
             value = datetime.fromisoformat(value).date()
 
-        # Stop if `value` is not a valid date object
+        # Leave values of unrelated types unformatted
         elif not isinstance(value, date):
-            msg = f"Invalid date object: '{value}'. The object must be a date object."
-            raise ValueError(msg)  # noqa: TRY004
+            return str(value)
 
         # Format the date object using the `date_style`; this also handles the
         # `year_week` and `year_quarter` styles, which `strftime` cannot express
@@ -955,6 +957,7 @@ class Time(CellFormatter[None]):
     def resolve_options(self, locale: _locale.Locale | None) -> None:
         # Date/time localization (CLDR patterns, names, and ordering) is deferred to #52.
         _ = locale
+        _datetime.validate_time_style(self.time_style)
 
     def fmt_value(self, value: object, options: None) -> str | None:
         """Formats an individual value."""
@@ -985,6 +988,7 @@ class Datetime(CellFormatter[None]):
     Format input values to datetime values using one of 17 preset date styles
     and one of 5 preset time styles. Input can be in the form of `datetime` values,
     or strings in the ISO 8601 forms of `YYYY-MM-DD HH:MM:SS` or `YYYY-MM-DD`.
+    Values of unrelated types are left unchanged.
     """
 
     date_style: ttypes.DateStyle = "iso"
@@ -996,6 +1000,8 @@ class Datetime(CellFormatter[None]):
     def resolve_options(self, locale: _locale.Locale | None) -> None:
         # Date/time localization (CLDR patterns, names, and ordering) is deferred to #52.
         _ = locale
+        _datetime.validate_date_style(self.date_style)
+        _datetime.validate_time_style(self.time_style)
 
     def fmt_value(self, value: object, options: None) -> str | None:
         """Formats an individual value."""
@@ -1009,10 +1015,9 @@ class Datetime(CellFormatter[None]):
             # Convert the ISO datetime string to a datetime object
             value = datetime.fromisoformat(value)
 
-        # Stop if `value` is not a valid datetime object
+        # Leave values of unrelated types unformatted
         elif not isinstance(value, datetime):
-            msg = f"Invalid datetime object: '{value}'. The object must be a datetime object."
-            raise ValueError(msg)  # noqa: TRY004
+            return str(value)
 
         if self.format_str is not None:
             value_formatted = value.strftime(self.format_str)
@@ -1082,7 +1087,8 @@ class Tf(CellFormatter[None]):
     """Format boolean columns.
 
     Format boolean values using preset styles or custom text values.
-    Supports mapping True/False values to text or symbols.
+    Supports mapping True/False values to text or symbols. Non-boolean values
+    are left unchanged.
     """
 
     tf_style: ttypes.TfStyle = "true-false"
@@ -1093,6 +1099,7 @@ class Tf(CellFormatter[None]):
 
     def resolve_options(self, locale: _locale.Locale | None) -> None:
         _ = locale
+        _get_tf_vals(tf_style=self.tf_style, true_val=self.true_val, false_val=self.false_val)
 
     def fmt_value(self, value: object, options: None) -> str | None:
         """Formats an individual value."""
@@ -1104,10 +1111,9 @@ class Tf(CellFormatter[None]):
                 return None
             return self.na_val
 
-        # Validate that the value is a boolean
+        # Leave non-boolean values unformatted
         if not isinstance(value, bool):
-            msg = f"Expected boolean value or NA, but got {type(value)}."
-            raise ValueError(msg)  # noqa: TRY004
+            return str(value)
 
         # Get the True/False text values with overrides
         tf_vals = _get_tf_vals(
