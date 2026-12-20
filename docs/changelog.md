@@ -45,6 +45,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+* `tab_spanner_delim()` now gives generated spanners unique IDs when a label
+  repeats across levels or matches an existing spanner ID. The label remains
+  unchanged, and colliding IDs get a deterministic numeric suffix such as
+  `sales-1`.
 * Numeric formatters now keep all digits of integers above `2**53`, including
   very large positive and negative integers. This covers `fmt_number`,
   `fmt_integer`, `fmt_currency`, compact output, `n_sigfig`, percentage,
