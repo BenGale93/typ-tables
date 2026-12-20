@@ -1157,7 +1157,8 @@ class TypTable:
             date_style: The date style to use for formatting.
             time_style: The time style to use for formatting.
             format_str: Optional strftime format string.
-                If provided, date_style and time_style are ignored.
+                If provided, `date_style` and `time_style` are not used to
+                format values, but they are still validated.
             sep: Separator between date and time components.
             pattern: Output pattern containing `{x}` placeholder.
 

@@ -1420,11 +1420,13 @@ def test_numeric_formatters_leave_booleans_unchanged(table_check, method, kwargs
 
     result = getattr(TypTable(df), method)(pattern="Value: {x}", **kwargs).to_typst()
 
-    assert "[True]" in result
-    assert "[False]" in result
+    boolean_cells = 1 if backend == "polars" else 3
+    formatted_number_cells = 2 if backend == "polars" else 1
+    assert result.count("[True]") == boolean_cells
+    assert result.count("[False]") == boolean_cells
     assert "[Value: True]" not in result
     assert "[Value: False]" not in result
-    assert "[Value:" in result
+    assert result.count("[Value:") == formatted_number_cells
     if backend == "pandas":
         assert "[text]" in result
         assert "[Value: text]" not in result

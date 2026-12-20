@@ -36,6 +36,9 @@ def validate_date_style(date_style: str) -> None:
 def get_date_format(date_style: ttypes.DateStyle) -> str:
     """Get the date format string based on the date style."""
     validate_date_style(date_style)
+    if date_style not in _DATE_FORMATS:
+        msg = f"date_style '{date_style}' is computed and has no strftime format string"
+        raise ValueError(msg)
     return _DATE_FORMATS[date_style]
 
 

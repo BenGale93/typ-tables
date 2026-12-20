@@ -6,6 +6,7 @@ import pytest
 from inline_snapshot import external
 
 from typ_tables import TypTable
+from typ_tables._formats import _datetime
 
 
 @pytest.mark.parametrize(
@@ -599,6 +600,11 @@ def test_date_invalid_style(values):
 
     with pytest.raises(ValueError, match="date_style must be one of"):
         table.to_typst()
+
+
+def test_get_date_format_rejects_computed_style():
+    with pytest.raises(ValueError, match="computed"):
+        _datetime.get_date_format("year_week")
 
 
 @pytest.mark.parametrize("values", [[time(12, 0, 0)], [10]], ids=["time", "unrelated"])
