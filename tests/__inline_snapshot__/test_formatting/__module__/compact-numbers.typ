@@ -6,7 +6,7 @@
   [#table.cell(stroke: (bottom: 0.6pt))[0]], [#table.cell(stroke: (bottom: 0.6pt))[0]],
   [#table.cell(stroke: (bottom: 0.6pt))[100.00]], [#table.cell(stroke: (bottom: 0.6pt))[100.00]],
   [#table.cell(stroke: (bottom: 0.6pt))[1.36]], [#table.cell(stroke: (bottom: 0.6pt))[1.00]],
-  [#table.cell(stroke: (bottom: 0.6pt))[1.00]], [#table.cell(stroke: (bottom: 0.6pt))[113.53K]],
+  [#table.cell(stroke: (bottom: 0.6pt))[1.00]], [#table.cell(stroke: (bottom: 0.6pt))[113.52K]],
   [#table.cell(stroke: (bottom: 0.6pt))[10.00M]], [#table.cell(stroke: (bottom: 0.6pt))[10.00M]],
   [#table.cell(stroke: (bottom: 0.6pt))[100,000.00Q]], [#table.cell(stroke: (bottom: 0.6pt))[100.00Q]],
   [#table.cell(stroke: (bottom: 0.6pt))[0.00]], [#table.cell(stroke: (bottom: 0.6pt))[993.38M]],

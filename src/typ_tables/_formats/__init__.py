@@ -1200,8 +1200,9 @@ class Bytes(CellFormatter[BytesOptions]):
 
             # Scale `value` by a defined `base` value, this is done by dividing by the
             # `base` value raised to the power index minus 1 (we subtract 1 because the
-            # power index is 1-based)
-            scaled_value = value / base ** (num_power_idx - 1)
+            # power index is 1-based); the division is exact, so the value is rounded
+            # only once, when it is formatted
+            scaled_value = _numeric.divide_by_power(value=value, base=base, power=num_power_idx - 1)
 
             # Rounding can carry the scaled value up to `base` (for example, `999,999`
             # bytes with two decimals becomes `1,000.00 kB`); move to the next unit

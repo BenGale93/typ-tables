@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 import numpy as np
 import pandas as pd
 import polars as pl
@@ -11,6 +13,8 @@ from typ_tables._formats._numeric import (
     format_number_n_sigfig,
     insert_group_seps,
     rounds_to_zero,
+    value_to_engineering_notation,
+    value_to_scientific_notation,
 )
 
 
@@ -422,6 +426,198 @@ class TestNumericHelpers:
             format_number_n_sigfig(1234567, n_sigfig=7, use_seps=False, group_sizes=(3, 2))
             == "1234567"
         )
+
+
+class TestSignificantDigitPrecision:
+    @pytest.mark.parametrize(
+        ("value", "n_sigfig", "expected"),
+        [
+            (32.85, 3, "32.9"),
+            (-79.65, 3, "-79.7"),
+            (3.45, 2, "3.5"),
+            (1e-307, 3, "0." + "0" * 306 + "100"),
+            (-1e-307, 3, "-0." + "0" * 306 + "100"),
+            (1e-310, 2, "0." + "0" * 309 + "10"),
+            (5e-324, 1, "0." + "0" * 323 + "5"),
+            (999.9999999999999, 3, "1,000"),
+        ],
+    )
+    def test_format_number_n_sigfig_rounds_stored_value(self, value, n_sigfig, expected):
+        assert format_number_n_sigfig(value, n_sigfig=n_sigfig) == expected
+
+    def test_format_number_n_sigfig_large_finite_value(self):
+        result = format_number_n_sigfig(1e308, n_sigfig=3, use_seps=False)
+
+        assert result == "1" + "0" * 308
+
+    @pytest.mark.parametrize(
+        ("value", "n_sigfig", "expected"),
+        [
+            (32.85, 3, "3.29E1"),
+            (9.315e-08, 3, "9.31E-8"),
+            (5.125e-25, 3, "5.13E-25"),
+            (1e-307, 3, "1.00E-307"),
+            (1e-308, 3, "1.00E-308"),
+            (1.5e-310, 2, "1.5E-310"),
+            (-5e-324, 1, "-5E-324"),
+            (1e308, 3, "1.00E308"),
+            (999.9999999999999, 3, "1.00E3"),
+        ],
+    )
+    def test_scientific_notation_rounds_stored_value(self, value, n_sigfig, expected):
+        assert value_to_scientific_notation(value, n_sigfig=n_sigfig) == expected
+
+    @pytest.mark.parametrize(
+        ("value", "kwargs", "expected"),
+        [
+            (6.7405e-05, {}, "67.40E-6"),
+            (-6.7405e-05, {}, "-67.40E-6"),
+            (9.395e-12, {}, "9.40E-12"),
+            (4565.0, {}, "4.56E3"),
+            (12345, {}, "12.34E3"),
+            (2.5e-320, {}, "25.00E-321"),
+            (5e-324, {}, "4.94E-324"),
+            (1e-307, {"n_sigfig": 3}, "100E-309"),
+            (999.9999999999999, {}, "1.00E3"),
+        ],
+    )
+    def test_engineering_notation_rounds_stored_value(self, value, kwargs, expected):
+        assert value_to_engineering_notation(value, **kwargs) == expected
+
+    def test_engineering_notation_accepts_decimal(self):
+        assert value_to_engineering_notation(Decimal("0.125")) == "125.00E-3"
+
+    @pytest.mark.parametrize(
+        ("method", "kwargs", "value", "expected"),
+        [
+            ("fmt_number", {"n_sigfig": 3}, 1e-307, "0." + "0" * 306 + "100"),
+            ("fmt_number", {"n_sigfig": 3}, -1e-307, "-0." + "0" * 306 + "100"),
+            (
+                "fmt_scientific",
+                {"n_sigfig": 3},
+                1e-307,
+                "1.00 #sym.times 10#super[-307]",
+            ),
+            (
+                "fmt_scientific",
+                {"n_sigfig": 3},
+                5e-324,
+                "4.94 #sym.times 10#super[-324]",
+            ),
+            (
+                "fmt_engineering",
+                {"n_sigfig": 3},
+                1e-307,
+                "100 #sym.times 10#super[-309]",
+            ),
+            (
+                "fmt_engineering",
+                {"decimals": 2},
+                5e-324,
+                "4.94 #sym.times 10#super[-324]",
+            ),
+            (
+                "fmt_number",
+                {"compact": True, "n_sigfig": 3},
+                1e-307,
+                "0." + "0" * 306 + "100",
+            ),
+            ("fmt_bytes", {"n_sigfig": 3}, 1e-307, "0.00 B"),
+        ],
+    )
+    def test_tiny_values_do_not_overflow(self, table_check, method, kwargs, value, expected):
+        df = pl.DataFrame({"x": [value]})
+        result = getattr(TypTable(df), method)(columns="x", **kwargs).to_typst()
+
+        assert f"[{expected}]" in result
+        assert len(table_check(result)) == 0
+
+    @pytest.mark.parametrize(
+        ("method", "kwargs", "value", "expected"),
+        [
+            ("fmt_number", {"n_sigfig": 3}, 32.85, "32.9"),
+            ("fmt_number", {"n_sigfig": 3}, -79.65, "-79.7"),
+            ("fmt_number", {"n_sigfig": 2}, 3.45, "3.5"),
+            ("fmt_scientific", {"n_sigfig": 3}, 32.85, "3.29 #sym.times 10#super[1]"),
+            ("fmt_scientific", {"n_sigfig": 3}, 9.315e-08, "9.31 #sym.times 10#super[-8]"),
+            ("fmt_scientific", {"n_sigfig": 3}, 5.125e-25, "5.13 #sym.times 10#super[-25]"),
+            (
+                "fmt_engineering",
+                {"decimals": 2},
+                6.7405e-05,
+                "67.40 #sym.times 10#super[-6]",
+            ),
+            (
+                "fmt_engineering",
+                {"decimals": 2},
+                -6.7405e-05,
+                "-67.40 #sym.times 10#super[-6]",
+            ),
+            ("fmt_engineering", {"decimals": 2}, 9.395e-12, "9.40 #sym.times 10#super[-12]"),
+            ("fmt_engineering", {"decimals": 2}, 4565.0, "4.56 #sym.times 10#super[3]"),
+            ("fmt_engineering", {"decimals": 2}, 12345, "12.34 #sym.times 10#super[3]"),
+            (
+                "fmt_engineering",
+                {"decimals": 2},
+                2.5e-320,
+                "25.00 #sym.times 10#super[-321]",
+            ),
+            (
+                "fmt_engineering",
+                {"decimals": 2},
+                999.9999999999999,
+                "1.00 #sym.times 10#super[3]",
+            ),
+            ("fmt_number", {"compact": True, "decimals": 2}, 4565.0, "4.56K"),
+            ("fmt_number", {"compact": True, "decimals": 2}, 12345, "12.34K"),
+            ("fmt_number", {"compact": True, "decimals": 2}, 67405.0, "67.40K"),
+            ("fmt_number", {"compact": True, "decimals": 2}, 113525, "113.52K"),
+            ("fmt_number", {"compact": True, "decimals": 2}, 999.9999999999999, "1.00K"),
+            ("fmt_bytes", {"decimals": 1}, 1150, "1.2 kB"),
+            ("fmt_bytes", {"decimals": 1}, 1850, "1.8 kB"),
+            ("fmt_bytes", {"decimals": 1}, 5550, "5.6 kB"),
+            ("fmt_bytes", {"decimals": 2}, 1145, "1.14 kB"),
+            ("fmt_bytes", {"decimals": 2}, 2675, "2.68 kB"),
+            ("fmt_bytes", {"decimals": 15}, 10**15 - 1, "999.999999999999 TB"),
+        ],
+    )
+    def test_rounding_once_from_stored_value(self, table_check, method, kwargs, value, expected):
+        df = pl.DataFrame({"x": [value]})
+        result = getattr(TypTable(df), method)(columns="x", **kwargs).to_typst()
+
+        assert f"[{expected}]" in result
+        assert len(table_check(result)) == 0
+
+    def test_bytes_rounds_once_from_exact_byte_count(self, table_check):
+        df = pl.DataFrame({"x": [1234567890123456789, -9007199254740993]})
+        result = TypTable(df).fmt_bytes(columns="x", decimals=18).to_typst()
+
+        assert "[1.234567890123456789 EB]" in result
+        assert "[-9.007199254740993 PB]" in result
+        assert len(table_check(result)) == 0
+
+    def test_precision_snapshot(self, table_check):
+        df = pl.DataFrame(
+            {
+                "number": [999.9999999999999, 32.85, -79.65],
+                "scientific": [1e-307, 5e-324, 32.85],
+                "engineering": [1e-307, 5e-324, 6.7405e-05],
+                "compact": [999.9999999999999, 4565.0, 12345],
+                "bytes": [0, 1150, 10**15 - 1],
+            }
+        )
+        table = (
+            TypTable(df)
+            .fmt_number(columns="number", n_sigfig=3)
+            .fmt_scientific(columns="scientific", n_sigfig=3)
+            .fmt_engineering(columns="engineering", decimals=2)
+            .fmt_number(columns="compact", compact=True, n_sigfig=3)
+            .fmt_bytes(columns="bytes", decimals=1)
+        )
+        result = table.to_typst()
+
+        assert result == external("uuid:precision-formatting.typ")
+        assert len(table_check(result)) == 0
 
 
 class TestRoundingCarry:

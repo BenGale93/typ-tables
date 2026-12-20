@@ -4,6 +4,11 @@ import math
 import re
 import typing as t
 from dataclasses import dataclass, replace
+from decimal import ROUND_HALF_EVEN, Context, Decimal, localcontext
+
+NumericValue = float | int | Decimal
+
+_DECIMAL_BASE = 1000
 
 
 def str_detect(string: str, pattern: str) -> bool:
@@ -42,7 +47,7 @@ class NumericSubConfig:
     group_sizes: tuple[int, ...] = (3,)
 
 
-def format_number_compactly(value: float, config: NumericSubConfig) -> str:
+def format_number_compactly(value: NumericValue, config: NumericSubConfig) -> str:
     if value == 0:
         return "0"
 
@@ -53,27 +58,29 @@ def format_number_compactly(value: float, config: NumericSubConfig) -> str:
 
     # Determine the power index for the value and put it in the range of 0 to 5 which
     # corresponds to the list of suffixes `["", "K", "M", "B", "T", "Q"]`
-    num_power_idx = math.floor(math.log(abs(value), 1000))
+    num_power_idx = _decimal_exponent(value) // 3
     num_power_idx = max(0, min(len(suffixes) - 1, num_power_idx))
 
     # The `units_str` is obtained by indexing a list of suffixes with the `num_power_idx`
     units_str = suffixes[num_power_idx]
 
-    # Scale `x` value by a defined `base` value, this is done by dividing by the `base`
-    # value (`1000`) raised to the power index
-    value = value / 1000**num_power_idx
+    # Scale `x` value by shifting the decimal point exactly, so that the value is
+    # rounded only once, from the stored value
+    scaled_value = _shift_decimal_point(value, -3 * num_power_idx)
 
     # Rounding can carry the scaled value up to `1000` (for example, `999,999` with
     # one decimal becomes `1,000.0K`); move to the next suffix and use exactly `1`
     # instead, preserving the sign. The highest suffix has nowhere to carry to.
-    if num_power_idx < len(suffixes) - 1 and rounds_up_to(value, threshold=1000, config=config):
+    if num_power_idx < len(suffixes) - 1 and rounds_up_to(
+        scaled_value, threshold=1000, config=config
+    ):
         num_power_idx += 1
         units_str = suffixes[num_power_idx]
-        value = math.copysign(1.0, value)
+        scaled_value = math.copysign(1.0, value)
 
     # Format the value to decimal notation; this is done before the `byte_units` text
     # is affixed to the value
-    value_formatted = value_to_decimal_notation(value=value, config=config)
+    value_formatted = value_to_decimal_notation(value=scaled_value, config=config)
 
     # Create a `suffix_pattern` object for affixing the `units_str`, which is the
     # string that represents the 'K', 'M', 'B', 'T', or 'Q' suffix
@@ -82,7 +89,7 @@ def format_number_compactly(value: float, config: NumericSubConfig) -> str:
     return suffix_pattern.replace("{x}", value_formatted)
 
 
-def value_to_decimal_notation(value: float, config: NumericSubConfig) -> str:
+def value_to_decimal_notation(value: NumericValue, config: NumericSubConfig) -> str:
     """Decimal notation.
 
     Returns a string value with the correct precision or fixed number of decimal places (with
@@ -136,7 +143,7 @@ def value_to_decimal_notation(value: float, config: NumericSubConfig) -> str:
 
 
 def format_number_n_sigfig(  # noqa: PLR0913
-    value: float,
+    value: NumericValue,
     *,
     n_sigfig: int,
     use_seps: bool = True,
@@ -178,7 +185,7 @@ def format_number_n_sigfig(  # noqa: PLR0913
 
 
 def format_number_fixed_decimals(  # noqa: PLR0913
-    value: float,
+    value: NumericValue,
     *,
     decimals: int,
     drop_trailing_zeros: bool = False,
@@ -192,8 +199,13 @@ def format_number_fixed_decimals(  # noqa: PLR0913
 
     fmt_spec = f".{decimals}f"
 
-    # Get the formatted `x` value
-    value_str = format(value, fmt_spec)
+    # Get the formatted `x` value. A `Decimal` is rounded with the rounding mode of
+    # the active `decimal` context, so round half to even here, as float formatting does.
+    if isinstance(value, Decimal):
+        with localcontext(Context(rounding=ROUND_HALF_EVEN)):
+            value_str = format(value, fmt_spec)
+    else:
+        value_str = format(value, fmt_spec)
 
     # Split number at `.` and obtain the integer and decimal parts
     number_parts = value_str.split(".")
@@ -269,7 +281,7 @@ def rounds_to_zero(value: str) -> bool:
     return bool(digits) and all(char == "0" for char in digits)
 
 
-def rounds_up_to(value: float, threshold: float, config: NumericSubConfig) -> bool:
+def rounds_up_to(value: NumericValue, threshold: float, config: NumericSubConfig) -> bool:
     """Check whether formatting a scaled value carries it up to `threshold`.
 
     Formatters pick a suffix or unit before formatting, so rounding can carry the
@@ -285,40 +297,38 @@ def rounds_up_to(value: float, threshold: float, config: NumericSubConfig) -> bo
         dec_mark=".",
         force_sign=False,
     )
-    formatted = value_to_decimal_notation(abs(value), check_config)
+    formatted = value_to_decimal_notation(_exact_abs(value), check_config)
     return float(formatted) >= threshold
 
 
-def get_number_profile(value: float, n_sigfig: int) -> tuple[str, int, bool]:
+def get_number_profile(value: NumericValue, n_sigfig: int) -> tuple[str, int, bool]:
     """Get key components of a number for decimal number formatting.
 
     Returns a tuple containing: (1) a string value of significant digits, (2) an
     exponent to get the decimal mark to the proper location, and (3) a boolean
     value that's True if the value is less than zero (i.e., negative).
     """
-    is_negative = value < 0
-    value = abs(value)
+    exact_value: float | Decimal = value if isinstance(value, Decimal) else float(value)
+    is_negative = exact_value < 0
+    abs_value: float | Decimal = _exact_abs(exact_value)
 
-    if value == 0:
+    if abs_value == 0:
         sig_digits = "0" * n_sigfig
         power = -(1 - n_sigfig)
     else:
-        power = -1 * math.floor(math.log10(value)) + n_sigfig - 1
-        value_power = value * 10.0**power
-
-        if value < 1 and math.floor(math.log10(round(value_power))) > math.floor(
-            math.log10(int(value_power))
-        ):  # pragma: no cover
-            power -= 1
-
-        sig_digits = str(round(value * 10.0**power))
-
-        # Rounding can carry the digits up to `10**n_sigfig` (for example, `999.9`
-        # with three significant digits rounds to `1000`); lower the power by one
-        # so the result keeps `n_sigfig` digits and increases its magnitude
-        if len(sig_digits) > n_sigfig:
-            power -= 1
-            sig_digits = "1" + "0" * (n_sigfig - 1)
+        # Scientific notation with `n_sigfig - 1` decimals rounds the stored value
+        # itself, as `decimals=` formatting does; scaling the value by a power of ten
+        # first rounds it twice and overflows for very small values. A rounding carry
+        # (e.g., 9.9999 with three significant digits) is reflected in the exponent
+        fmt_spec = f".{n_sigfig - 1}e"
+        if isinstance(abs_value, Decimal):
+            with localcontext(Context(rounding=ROUND_HALF_EVEN)):
+                value_str = format(abs_value, fmt_spec)
+        else:
+            value_str = format(abs_value, fmt_spec)
+        mantissa, exponent = value_str.split("e")
+        sig_digits = mantissa.replace(".", "")
+        power = n_sigfig - 1 - int(exponent)
 
     return sig_digits, -power, is_negative
 
@@ -438,7 +448,7 @@ def has_sci_order_zero(value: float) -> bool:
 
 
 def value_to_engineering_notation(
-    value: float,
+    value: NumericValue,
     decimals: int = 2,
     n_sigfig: int | None = None,
     dec_mark: str = ".",
@@ -448,24 +458,79 @@ def value_to_engineering_notation(
     Returns a string value with the correct precision and 10s exponent. An 'E' is placed between
     the decimal value and 10s exponent. The exponent is always a multiple of 3.
     """
-    # Transform value of `decimals` to `n_sigfig`
-    if n_sigfig:
-        pass
-    else:
-        n_sigfig = decimals + 1
-
-    is_negative, sig_digits, dot_power, ten_power = _get_sci_parts(value, n_sigfig)
-
-    # Adjust exponent to be a multiple of 3
-    remainder = ten_power % 3
-    if remainder != 0:
-        # Adjust the exponent and the decimal position
-        ten_power -= remainder
-        dot_power += remainder
-
-    return (
-        ("-" if is_negative else "")
-        + insert_decimal_mark(digits=sig_digits, power=dot_power, dec_mark=dec_mark)
-        + "E"
-        + str(ten_power)
+    sub_config = NumericSubConfig(
+        decimals=decimals,
+        n_sigfig=n_sigfig,
+        drop_trailing_zeros=False,
+        drop_trailing_dec_mark=True,
+        use_seps=False,
+        min_sep_threshold=1,
+        sep_mark=",",
+        dec_mark=dec_mark,
+        force_sign=False,
     )
+
+    # For engineering notation the exponent is a multiple of 3 (zero, which has no
+    # adjusted exponent, gets an exponent of 0)
+    power_3 = 0 if value == 0 else _decimal_exponent(value) // 3 * 3
+
+    # Shift the decimal point exactly so the mantissa is rounded once, from the stored
+    # value, as in scientific notation
+    mantissa = _shift_decimal_point(value, -power_3)
+
+    # Rounding can carry the mantissa up to 1000 (e.g., 999,999.5 with two decimals
+    # would give `1000.00E3`); use the next power of 1000 instead (`1.00E6`)
+    if rounds_up_to(mantissa, threshold=1000, config=sub_config):
+        power_3 += 3
+        mantissa = math.copysign(1.0, value)
+
+    m_part = value_to_decimal_notation(value=mantissa, config=sub_config)
+
+    return f"{m_part}E{power_3}"
+
+
+def _exact_decimal(value: NumericValue) -> Decimal:
+    """Get a number's exact value as a `Decimal` (a float's stored value, an integer's digits)."""
+    if isinstance(value, Decimal):
+        return value
+    if isinstance(value, int):
+        return Decimal(value)
+    return Decimal(float(value))
+
+
+def _exact_abs(value: NumericValue) -> NumericValue:
+    """Get a number's absolute value (`abs()` rounds a `Decimal` to context precision)."""
+    return value.copy_abs() if isinstance(value, Decimal) else abs(value)
+
+
+def _decimal_exponent(value: NumericValue) -> int:
+    """Get the exponent of a finite, nonzero number's leading digit."""
+    return _exact_decimal(value).adjusted()
+
+
+def _shift_decimal_point(value: NumericValue, places: int) -> NumericValue:
+    """Multiply a finite number by `10**places` exactly, giving a `Decimal`.
+
+    Changing the exponent of the exact decimal representation avoids the second
+    rounding that dividing or multiplying as a float would introduce, and avoids
+    overflow or underflow of `10.0**places` for very small values.
+    """
+    if places == 0:
+        return value
+    sign, digits, exponent = _exact_decimal(value).as_tuple()
+    return Decimal((sign, digits, int(exponent) + places))
+
+
+def divide_by_power(value: int, base: int, power: int) -> NumericValue:
+    """Divide an integer by `base**power` exactly, giving a `Decimal`.
+
+    Dividing by a power of the base as a float rounds the result, so formatting it
+    rounds the value a second time. Dividing by `1000**power` shifts the decimal
+    point by `3 * power` places, and dividing by `1024**power` (`2**n`, with
+    `n = 10 * power`) is the same as multiplying by `5**n` and shifting by `n`
+    places.
+    """
+    if base == _DECIMAL_BASE:
+        return _shift_decimal_point(value, -3 * power)
+    n = 10 * power
+    return _shift_decimal_point(value * 5**n, -n)
