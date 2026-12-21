@@ -45,3 +45,5 @@ and `2024`.
 ## Locators
 
 ::: typ_tables.locators
+    options:
+      show_bases: false

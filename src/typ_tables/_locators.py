@@ -1,6 +1,7 @@
 """Module defining styling locators."""
 
 import typing as t
+from abc import ABC, abstractmethod
 from copy import deepcopy
 from dataclasses import dataclass, field
 
@@ -16,6 +17,23 @@ from typ_tables.ttypes import Data, GroupKey
 @dataclass
 class StyledLoc:
     """Base marker for table style locator targets, that have been styled."""
+
+
+StyledT = t.TypeVar("StyledT", bound=StyledLoc)
+
+
+@dataclass
+class _SingleStyledLoc(StyledLoc):
+    """Styled locator with one resolved style holder."""
+
+    style: StyleHolder
+
+
+@dataclass
+class _RowStyledLoc(StyledLoc):
+    """Styled locator with one resolved style holder per data row."""
+
+    style: list[StyleHolder]
 
 
 class Loc(t.Protocol):
@@ -44,43 +62,91 @@ class Loc(t.Protocol):
         """
 
 
+def _single_style_holder(text: TextStyle | None, cell: CellStyle | None) -> StyleHolder:
+    text_style_for_cell = text.get_single() if text is not None else TextStyleForCell()
+    cell_style_for_cell = cell.get_single() if cell is not None else CellStyleForCell()
+    return StyleHolder(text=text_style_for_cell, cell=cell_style_for_cell)
+
+
+def _row_style_holders(
+    data: Data[IntoDataFrame], text: TextStyle | None, cell: CellStyle | None
+) -> list[StyleHolder]:
+    n_rows = len(data)
+    text_styles_for_cells = (
+        text.resolve(data) if text is not None else [TextStyleForCell()] * n_rows
+    )
+    cell_styles_for_cells = (
+        cell.resolve(data) if cell is not None else [CellStyleForCell()] * n_rows
+    )
+    return [
+        StyleHolder(text=text_style, cell=cell_style)
+        for text_style, cell_style in zip(text_styles_for_cells, cell_styles_for_cells, strict=True)
+    ]
+
+
+class _SingleStyleLocator(ABC, t.Generic[StyledT]):
+    def _apply_style(
+        self,
+        data: Data[IntoDataFrame],  # noqa: ARG002
+        text: TextStyle | None = None,
+        cell: CellStyle | None = None,
+    ) -> StyledT:
+        """Apply text/cell styles and return a styled locator.
+
+        Args:
+            data: Source data used for style resolution.
+            text: Optional text style selector for the target location.
+            cell: Optional cell style selector for the target location.
+
+        Returns:
+            Styled locator instance for the specific location type.
+        """
+        return self._build_styled(_single_style_holder(text, cell))
+
+    @abstractmethod
+    def _build_styled(self, style: StyleHolder) -> StyledT:
+        """Build a styled locator with the resolved style."""
+
+
+class _RowStyleLocator(ABC, t.Generic[StyledT]):
+    def _apply_style(
+        self,
+        data: Data[IntoDataFrame],
+        text: TextStyle | None = None,
+        cell: CellStyle | None = None,
+    ) -> StyledT:
+        """Apply text/cell styles and return a styled locator.
+
+        Args:
+            data: Source data used for row-level style resolution.
+            text: Optional text style selector for the target location.
+            cell: Optional cell style selector for the target location.
+
+        Returns:
+            Styled locator instance with per-row style holders.
+        """
+        return self._build_styled(_row_style_holders(data, text, cell))
+
+    @abstractmethod
+    def _build_styled(self, style: list[StyleHolder]) -> StyledT:
+        """Build a styled locator with the resolved per-row styles."""
+
+
 @dataclass
-class StyledLocHeader(StyledLoc):
+class StyledLocHeader(_SingleStyledLoc):
     """Styled Marker locator selecting the table header region."""
 
-    style: StyleHolder
-
 
 @dataclass
-class LocHeader:
+class LocHeader(_SingleStyleLocator[StyledLocHeader]):
     """Select the table header title and subtitle region.
 
     This locator targets the heading created by `TypTable.tab_header`, not the
     column-label row. Use `LocColumnLabels` to style column names.
     """
 
-    def _apply_style(
-        self,
-        data: Data[IntoDataFrame],  # noqa: ARG002
-        text: TextStyle | None = None,
-        cell: CellStyle | None = None,
-    ) -> StyledLocHeader:
-        """Build a styled header locator.
-
-        Args:
-            data: Source data used for style resolution.
-            text: Optional text style selector for header cells.
-            cell: Optional cell style selector for header cells.
-
-        Returns:
-            Styled header locator with resolved style values.
-        """
-        text_style_for_cell = text.get_single() if text is not None else TextStyleForCell()
-        cell_style_for_cell = cell.get_single() if cell is not None else CellStyleForCell()
-
-        return StyledLocHeader(
-            style=StyleHolder(text=text_style_for_cell, cell=cell_style_for_cell)
-        )
+    def _build_styled(self, style: StyleHolder) -> StyledLocHeader:
+        return StyledLocHeader(style=style)
 
 
 @dataclass(kw_only=True, frozen=True)
@@ -92,10 +158,9 @@ class CellPos:
 
 
 @dataclass
-class StyledLocBody(StyledLoc):
+class StyledLocBody(_RowStyledLoc):
     """Styled marker locator selecting the table body region."""
 
-    style: list[StyleHolder]
     columns: ColumnSelector | None = None
     rows: RowSelector | None = None
 
@@ -108,7 +173,7 @@ class StyledLocBody(StyledLoc):
 
 
 @dataclass
-class LocBody:
+class LocBody(_RowStyleLocator[StyledLocBody]):
     """Select table body cells.
 
     By default, all body cells are selected. Use `rows`, `columns`, or both to
@@ -128,43 +193,14 @@ class LocBody:
     body rows.
     """
 
-    def _apply_style(
-        self,
-        data: Data[IntoDataFrame],
-        text: TextStyle | None = None,
-        cell: CellStyle | None = None,
-    ) -> StyledLocBody:
-        """Build a styled body locator.
-
-        Args:
-            data: Source data used for row-level style resolution.
-            text: Optional text style selector for body rows.
-            cell: Optional cell style selector for body rows.
-
-        Returns:
-            Styled body locator with per-row style holders.
-        """
-        n_rows = len(data)
-        text_styles_for_cells = (
-            text.resolve(data) if text is not None else [TextStyleForCell()] * n_rows
-        )
-        cell_styles_for_cells = (
-            cell.resolve(data) if cell is not None else [CellStyleForCell()] * n_rows
-        )
-        style_holders = []
-        for text_style, cell_style in zip(
-            text_styles_for_cells, cell_styles_for_cells, strict=True
-        ):
-            style_holders.append(StyleHolder(text=text_style, cell=cell_style))
-
-        return StyledLocBody(style=style_holders, columns=self.columns, rows=self.rows)
+    def _build_styled(self, style: list[StyleHolder]) -> StyledLocBody:
+        return StyledLocBody(style=style, columns=self.columns, rows=self.rows)
 
 
 @dataclass
-class StyledLocColumnLabels(StyledLoc):
+class StyledLocColumnLabels(_SingleStyledLoc):
     """Styled marker locator selecting the table column labels."""
 
-    style: StyleHolder
     columns: ColumnSelector | None = None
 
     def resolve(self, data: Data[IntoDataFrame]) -> list[str]:
@@ -173,7 +209,7 @@ class StyledLocColumnLabels(StyledLoc):
 
 
 @dataclass
-class LocColumnLabels:
+class LocColumnLabels(_SingleStyleLocator[StyledLocColumnLabels]):
     """Select column-label cells.
 
     Column-label cells are the header cells that display data column names above
@@ -187,75 +223,31 @@ class LocColumnLabels:
     all column labels.
     """
 
-    def _apply_style(
-        self,
-        data: Data[IntoDataFrame],  # noqa: ARG002
-        text: TextStyle | None = None,
-        cell: CellStyle | None = None,
-    ) -> StyledLocColumnLabels:
-        """Build a styled column label locator.
-
-        Args:
-            data: Source data used for style resolution.
-            text: Optional text style selector for column labels.
-            cell: Optional cell style selector for column labels.
-
-        Returns:
-            Styled column labels locator with resolved style values.
-        """
-        text_style_for_cell = text.get_single() if text is not None else TextStyleForCell()
-        cell_style_for_cell = cell.get_single() if cell is not None else CellStyleForCell()
-
-        return StyledLocColumnLabels(
-            style=StyleHolder(text=text_style_for_cell, cell=cell_style_for_cell),
-            columns=self.columns,
-        )
+    def _build_styled(self, style: StyleHolder) -> StyledLocColumnLabels:
+        return StyledLocColumnLabels(style=style, columns=self.columns)
 
 
 @dataclass
-class StyledLocStubhead(StyledLoc):
+class StyledLocStubhead(_SingleStyledLoc):
     """Styled marker locator selecting the table stub head."""
 
-    style: StyleHolder
-
 
 @dataclass
-class LocStubhead:
+class LocStubhead(_SingleStyleLocator[StyledLocStubhead]):
     """Select the stub-head cell.
 
     The stub head is the top-left header cell above the row-label stub column.
     Its visible label is set with `TypTable.tab_stubhead`.
     """
 
-    def _apply_style(
-        self,
-        data: Data[IntoDataFrame],  # noqa: ARG002
-        text: TextStyle | None = None,
-        cell: CellStyle | None = None,
-    ) -> StyledLocStubhead:
-        """Build a styled stub head locator.
-
-        Args:
-            data: Source data used for style resolution.
-            text: Optional text style selector for the stub head cell.
-            cell: Optional cell style selector for the stub head cell.
-
-        Returns:
-            Styled stub head locator with resolved style values.
-        """
-        text_style_for_cell = text.get_single() if text is not None else TextStyleForCell()
-        cell_style_for_cell = cell.get_single() if cell is not None else CellStyleForCell()
-
-        return StyledLocStubhead(
-            style=StyleHolder(text=text_style_for_cell, cell=cell_style_for_cell),
-        )
+    def _build_styled(self, style: StyleHolder) -> StyledLocStubhead:
+        return StyledLocStubhead(style=style)
 
 
 @dataclass
-class StyledLocStub(StyledLoc):
+class StyledLocStub(_RowStyledLoc):
     """Styled marker locator selecting the table stub region."""
 
-    style: list[StyleHolder]
     rows: RowSelector | None = None
 
     def resolve(self, data: Data[IntoDataFrame], rowname_col: str) -> list[CellPos]:
@@ -266,7 +258,7 @@ class StyledLocStub(StyledLoc):
 
 
 @dataclass
-class LocStub:
+class LocStub(_RowStyleLocator[StyledLocStub]):
     """Select row-label cells in the table stub.
 
     The stub is the left-hand column created from `rowname_col`. By default, all
@@ -281,46 +273,17 @@ class LocStub:
     stub rows.
     """
 
-    def _apply_style(
-        self,
-        data: Data[IntoDataFrame],
-        text: TextStyle | None = None,
-        cell: CellStyle | None = None,
-    ) -> StyledLocStub:
-        """Build a styled stub locator.
-
-        Args:
-            data: Source data used for row-level style resolution.
-            text: Optional text style selector for stub rows.
-            cell: Optional cell style selector for stub rows.
-
-        Returns:
-            Styled stub locator with per-row style holders.
-        """
-        n_rows = len(data)
-        text_styles_for_cells = (
-            text.resolve(data) if text is not None else [TextStyleForCell()] * n_rows
-        )
-        cell_styles_for_cells = (
-            cell.resolve(data) if cell is not None else [CellStyleForCell()] * n_rows
-        )
-        style_holders = []
-        for text_style, cell_style in zip(
-            text_styles_for_cells, cell_styles_for_cells, strict=True
-        ):
-            style_holders.append(StyleHolder(text=text_style, cell=cell_style))
-
-        return StyledLocStub(style=style_holders, rows=self.rows)
+    def _build_styled(self, style: list[StyleHolder]) -> StyledLocStub:
+        return StyledLocStub(style=style, rows=self.rows)
 
 
 Groups = list[GroupKey]
 
 
 @dataclass
-class StyledLocRowGroup(StyledLoc):
+class StyledLocRowGroup(_SingleStyledLoc):
     """Styled Marker locator selecting the table row groups."""
 
-    style: StyleHolder
     group: GroupKey | t.Sequence[GroupKey] | None = None
 
     def resolve(self, data: Data[IntoDataFrame], group_key: str) -> Groups:
@@ -334,7 +297,7 @@ class StyledLocRowGroup(StyledLoc):
 
 
 @dataclass
-class LocRowGroup:
+class LocRowGroup(_SingleStyleLocator[StyledLocRowGroup]):
     """Select row-group label cells.
 
     Row-group labels are created from `groupname_col`. Missing group keys
@@ -353,29 +316,8 @@ class LocRowGroup:
     `group=[("North", 2024)]`; a bare tuple selects its elements separately.
     """
 
-    def _apply_style(
-        self,
-        data: Data[IntoDataFrame],  # noqa: ARG002
-        text: TextStyle | None = None,
-        cell: CellStyle | None = None,
-    ) -> StyledLocRowGroup:
-        """Build a styled row-group locator.
-
-        Args:
-            data: Source data used for style resolution.
-            text: Optional text style selector for row-group labels.
-            cell: Optional cell style selector for row-group labels.
-
-        Returns:
-            Styled row-group locator with resolved style values.
-        """
-        text_style_for_cell = text.get_single() if text is not None else TextStyleForCell()
-        cell_style_for_cell = cell.get_single() if cell is not None else CellStyleForCell()
-
-        return StyledLocRowGroup(
-            style=StyleHolder(text=text_style_for_cell, cell=cell_style_for_cell),
-            group=self.group,
-        )
+    def _build_styled(self, style: StyleHolder) -> StyledLocRowGroup:
+        return StyledLocRowGroup(style=style, group=self.group)
 
 
 @dataclass
@@ -420,15 +362,14 @@ class RowGroupStyles:
 
 
 @dataclass
-class StyledLocSpanner(StyledLoc):
+class StyledLocSpanner(_SingleStyledLoc):
     """Styled marker locator selecting the table spanner region."""
 
-    style: StyleHolder
     spanner_ids: list[str] | None = None
 
 
 @dataclass
-class LocSpanner:
+class LocSpanner(_SingleStyleLocator[StyledLocSpanner]):
     """Select spanners in the table header.
 
     Spanners are the labels above one or more column labels.
@@ -437,29 +378,8 @@ class LocSpanner:
     spanner_ids: list[str] | None = None
     """Spanner IDs to target. The default `None` means all spanners will be targeted."""
 
-    def _apply_style(
-        self,
-        data: Data[IntoDataFrame],  # noqa: ARG002
-        text: TextStyle | None = None,
-        cell: CellStyle | None = None,
-    ) -> StyledLocSpanner:
-        """Build a styled spanner locator.
-
-        Args:
-            data: Source data used for style resolution.
-            text: Optional text style selector for spanners.
-            cell: Optional cell style selector for spanners.
-
-        Returns:
-            Styled spanner locator with resolved style values.
-        """
-        text_style_for_cell = text.get_single() if text is not None else TextStyleForCell()
-        cell_style_for_cell = cell.get_single() if cell is not None else CellStyleForCell()
-
-        return StyledLocSpanner(
-            style=StyleHolder(text=text_style_for_cell, cell=cell_style_for_cell),
-            spanner_ids=self.spanner_ids,
-        )
+    def _build_styled(self, style: StyleHolder) -> StyledLocSpanner:
+        return StyledLocSpanner(style=style, spanner_ids=self.spanner_ids)
 
 
 SummaryRowSelector = str | list[str] | int | list[int] | None
@@ -505,17 +425,16 @@ def resolve_summary_row_positions(selector: SummaryRowSelector, labels: list[str
 
 
 @dataclass
-class StyledLocSummary(StyledLoc):
+class StyledLocSummary(_SingleStyledLoc):
     """Styled marker locator selecting group summary data cells."""
 
-    style: StyleHolder
     groups: GroupKey | t.Sequence[GroupKey] | None = None
     columns: ColumnSelector | None = None
     rows: SummaryRowSelector = None
 
 
 @dataclass
-class LocSummary:
+class LocSummary(_SingleStyleLocator[StyledLocSummary]):
     """Select data cells in group summary rows.
 
     Group summary rows are added with `TypTable.summary_rows`. Use `groups`
@@ -537,27 +456,9 @@ class LocSummary:
     rows: SummaryRowSelector = None
     """Summary rows selected by label or position. `None` selects all rows."""
 
-    def _apply_style(
-        self,
-        data: Data[IntoDataFrame],  # noqa: ARG002
-        text: TextStyle | None = None,
-        cell: CellStyle | None = None,
-    ) -> StyledLocSummary:
-        """Build a styled group summary locator.
-
-        Args:
-            data: Source data used for style resolution.
-            text: Optional text style selector for summary cells.
-            cell: Optional cell style selector for summary cells.
-
-        Returns:
-            Styled group summary locator with resolved style values.
-        """
-        text_style_for_cell = text.get_single() if text is not None else TextStyleForCell()
-        cell_style_for_cell = cell.get_single() if cell is not None else CellStyleForCell()
-
+    def _build_styled(self, style: StyleHolder) -> StyledLocSummary:
         return StyledLocSummary(
-            style=StyleHolder(text=text_style_for_cell, cell=cell_style_for_cell),
+            style=style,
             groups=self.groups,
             columns=self.columns,
             rows=self.rows,
@@ -565,16 +466,15 @@ class LocSummary:
 
 
 @dataclass
-class StyledLocSummaryStub(StyledLoc):
+class StyledLocSummaryStub(_SingleStyledLoc):
     """Styled marker locator selecting group summary stub cells."""
 
-    style: StyleHolder
     groups: GroupKey | t.Sequence[GroupKey] | None = None
     rows: SummaryRowSelector = None
 
 
 @dataclass
-class LocSummaryStub:
+class LocSummaryStub(_SingleStyleLocator[StyledLocSummaryStub]):
     """Select label cells in group summary rows.
 
     These are the summary row labels shown in the stub column.
@@ -592,43 +492,20 @@ class LocSummaryStub:
     rows: SummaryRowSelector = None
     """Summary rows selected by label or position. `None` selects all rows."""
 
-    def _apply_style(
-        self,
-        data: Data[IntoDataFrame],  # noqa: ARG002
-        text: TextStyle | None = None,
-        cell: CellStyle | None = None,
-    ) -> StyledLocSummaryStub:
-        """Build a styled group summary stub locator.
-
-        Args:
-            data: Source data used for style resolution.
-            text: Optional text style selector for summary stub cells.
-            cell: Optional cell style selector for summary stub cells.
-
-        Returns:
-            Styled group summary stub locator with resolved style values.
-        """
-        text_style_for_cell = text.get_single() if text is not None else TextStyleForCell()
-        cell_style_for_cell = cell.get_single() if cell is not None else CellStyleForCell()
-
-        return StyledLocSummaryStub(
-            style=StyleHolder(text=text_style_for_cell, cell=cell_style_for_cell),
-            groups=self.groups,
-            rows=self.rows,
-        )
+    def _build_styled(self, style: StyleHolder) -> StyledLocSummaryStub:
+        return StyledLocSummaryStub(style=style, groups=self.groups, rows=self.rows)
 
 
 @dataclass
-class StyledLocGrandSummary(StyledLoc):
+class StyledLocGrandSummary(_SingleStyledLoc):
     """Styled marker locator selecting grand summary data cells."""
 
-    style: StyleHolder
     columns: ColumnSelector | None = None
     rows: SummaryRowSelector = None
 
 
 @dataclass
-class LocGrandSummary:
+class LocGrandSummary(_SingleStyleLocator[StyledLocGrandSummary]):
     """Select data cells in grand summary rows.
 
     Grand summary rows are added with `TypTable.grand_summary_rows`. Use
@@ -641,42 +518,19 @@ class LocGrandSummary:
     rows: SummaryRowSelector = None
     """Summary rows selected by label or position. `None` selects all rows."""
 
-    def _apply_style(
-        self,
-        data: Data[IntoDataFrame],  # noqa: ARG002
-        text: TextStyle | None = None,
-        cell: CellStyle | None = None,
-    ) -> StyledLocGrandSummary:
-        """Build a styled grand summary locator.
-
-        Args:
-            data: Source data used for style resolution.
-            text: Optional text style selector for grand summary cells.
-            cell: Optional cell style selector for grand summary cells.
-
-        Returns:
-            Styled grand summary locator with resolved style values.
-        """
-        text_style_for_cell = text.get_single() if text is not None else TextStyleForCell()
-        cell_style_for_cell = cell.get_single() if cell is not None else CellStyleForCell()
-
-        return StyledLocGrandSummary(
-            style=StyleHolder(text=text_style_for_cell, cell=cell_style_for_cell),
-            columns=self.columns,
-            rows=self.rows,
-        )
+    def _build_styled(self, style: StyleHolder) -> StyledLocGrandSummary:
+        return StyledLocGrandSummary(style=style, columns=self.columns, rows=self.rows)
 
 
 @dataclass
-class StyledLocGrandSummaryStub(StyledLoc):
+class StyledLocGrandSummaryStub(_SingleStyledLoc):
     """Styled marker locator selecting grand summary stub cells."""
 
-    style: StyleHolder
     rows: SummaryRowSelector = None
 
 
 @dataclass
-class LocGrandSummaryStub:
+class LocGrandSummaryStub(_SingleStyleLocator[StyledLocGrandSummaryStub]):
     """Select label cells in grand summary rows.
 
     These are the grand summary row labels shown in the stub column.
@@ -685,61 +539,18 @@ class LocGrandSummaryStub:
     rows: SummaryRowSelector = None
     """Summary rows selected by label or position. `None` selects all rows."""
 
-    def _apply_style(
-        self,
-        data: Data[IntoDataFrame],  # noqa: ARG002
-        text: TextStyle | None = None,
-        cell: CellStyle | None = None,
-    ) -> StyledLocGrandSummaryStub:
-        """Build a styled grand summary stub locator.
-
-        Args:
-            data: Source data used for style resolution.
-            text: Optional text style selector for grand summary stub cells.
-            cell: Optional cell style selector for grand summary stub cells.
-
-        Returns:
-            Styled grand summary stub locator with resolved style values.
-        """
-        text_style_for_cell = text.get_single() if text is not None else TextStyleForCell()
-        cell_style_for_cell = cell.get_single() if cell is not None else CellStyleForCell()
-
-        return StyledLocGrandSummaryStub(
-            style=StyleHolder(text=text_style_for_cell, cell=cell_style_for_cell),
-            rows=self.rows,
-        )
+    def _build_styled(self, style: StyleHolder) -> StyledLocGrandSummaryStub:
+        return StyledLocGrandSummaryStub(style=style, rows=self.rows)
 
 
 @dataclass
-class StyledLocFooter(StyledLoc):
+class StyledLocFooter(_SingleStyledLoc):
     """Styled marker locator selecting the table footer."""
 
-    style: StyleHolder
-
 
 @dataclass
-class LocFooter:
+class LocFooter(_SingleStyleLocator[StyledLocFooter]):
     """Select the footer cell."""
 
-    def _apply_style(
-        self,
-        data: Data[IntoDataFrame],  # noqa: ARG002
-        text: TextStyle | None = None,
-        cell: CellStyle | None = None,
-    ) -> StyledLocFooter:
-        """Build a styled footer locator.
-
-        Args:
-            data: Source data used for style resolution.
-            text: Optional text style selector for the footer cell.
-            cell: Optional cell style selector for the footer cell.
-
-        Returns:
-            Styled footer locator with resolved style values.
-        """
-        text_style_for_cell = text.get_single() if text is not None else TextStyleForCell()
-        cell_style_for_cell = cell.get_single() if cell is not None else CellStyleForCell()
-
-        return StyledLocFooter(
-            style=StyleHolder(text=text_style_for_cell, cell=cell_style_for_cell),
-        )
+    def _build_styled(self, style: StyleHolder) -> StyledLocFooter:
+        return StyledLocFooter(style=style)
