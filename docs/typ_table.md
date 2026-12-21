@@ -40,6 +40,32 @@ def render_table(df: DataFrameLike) -> str:
 
 ::: typ_tables.ttypes.DataFrameLike
 
+## Row Stubs and Row Groups
+
+Use `rowname_col=` to move one or more source columns into the stub on the left
+of the table. Pass a list to create multiple stub columns; they stay together
+in the order supplied.
+
+```python
+table = TypTable(
+    df,
+    rowname_col=["category", "product"],
+    groupname_col="region",
+).tab_stubhead("Item")
+```
+
+`groupname_col=` groups rows into labelled sections and requires at least one
+stub column. With multiple stub columns, `tab_stubhead()` renders one header
+cell spanning all stub columns, and group or grand summary labels also span all
+stub columns. Column selectors such as `LocStub(columns=...)` resolve against
+source column names like other selectors, while the rendered stub order follows
+the list supplied to `rowname_col=`.
+
+Styling follows the same structure: `LocStub()` selects cells in every stub
+column, `LocStub(columns=...)` narrows selection to specific stub columns, and
+`LocBody()` skips all stub columns. Hiding every stub column with `cols_hide()`
+removes the stub and its header cleanly.
+
 ## Table Creation and Rendering
 
 ::: typ_tables.TypTable

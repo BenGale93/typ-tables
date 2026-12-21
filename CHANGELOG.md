@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+* Multi-column row stubs: `rowname_col` accepts a single column name or a list
+  of column names that stay together at the left in the order supplied.
+  `tab_stubhead()` spans all stub columns, summary row labels span all stub
+  columns, `LocStub(columns=...)` can style all or selected stub columns,
+  `LocBody()` skips all stub columns, and hiding every stub column removes the
+  stub and its header. Empty lists, duplicate names, and unknown columns are
+  rejected.
 * `TypTable.tab_spanner_label_with(fn, spanners=None, levels=None)` for
   relabelling existing spanners with a function, optionally filtered by spanner
   ID, zero-based level, or both. Spanner IDs and spanning columns are unchanged,

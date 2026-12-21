@@ -1,0 +1,15 @@
+#table(
+  columns: 4,
+  stroke: none,
+  align: (auto, auto, auto, auto),
+  table.header[#table.cell(colspan: 2, stroke: (bottom: 1.2pt))[]][#table.cell(stroke: (bottom: 1.2pt))[units]][#table.cell(stroke: (bottom: 1.2pt))[revenue]],
+  [#table.cell(colspan: 4, stroke: (bottom: 1pt))[North]],
+  [#table.cell(stroke: (right: 1pt, bottom: 0.6pt))[Computing]], [#table.cell(stroke: (right: 1pt, bottom: 0.6pt))[Laptop]], [#table.cell(stroke: (bottom: 0.6pt))[12]], [#table.cell(stroke: (bottom: 0.6pt))[1200.0]],
+  [#table.cell(stroke: (right: 1pt, bottom: 0.6pt))[Office]], [#table.cell(stroke: (right: 1pt, bottom: 0.6pt))[Chair]], [#table.cell(stroke: (bottom: 0.6pt))[20]], [#table.cell(stroke: (bottom: 0.6pt))[600.0]],
+  [#table.cell(colspan: 2, stroke: (top: 0.6pt, right: 1pt, bottom: 0.6pt))[#text(weight: "bold")[Total]]], [#table.cell(stroke: (top: 0.6pt, bottom: 0.6pt))[32]], [#table.cell(stroke: (top: 0.6pt, bottom: 0.6pt))[—]],
+  [#table.cell(colspan: 4, stroke: (bottom: 1pt))[South]],
+  [#table.cell(stroke: (right: 1pt, bottom: 0.6pt))[Computing]], [#table.cell(stroke: (right: 1pt, bottom: 0.6pt))[Monitor]], [#table.cell(stroke: (bottom: 0.6pt))[8]], [#table.cell(stroke: (bottom: 0.6pt))[950.0]],
+  [#table.cell(stroke: (right: 1pt, bottom: 0.6pt))[Office]], [#table.cell(stroke: (right: 1pt, bottom: 0.6pt))[Desk]], [#table.cell(stroke: (bottom: 0.6pt))[5]], [#table.cell(stroke: (bottom: 0.6pt))[750.0]],
+  [#table.cell(colspan: 2, stroke: (top: 0.6pt, right: 1pt, bottom: 0.6pt))[#text(weight: "bold")[Total]]], [#table.cell(stroke: (top: 0.6pt, bottom: 0.6pt))[13]], [#table.cell(stroke: (top: 0.6pt, bottom: 0.6pt))[—]],
+  [#table.cell(colspan: 2, stroke: (top: 1.2pt, right: 1pt, bottom: 1.2pt))[#text(weight: "bold")[Grand]]], [#table.cell(stroke: (top: 1.2pt, bottom: 1.2pt))[45]], [#table.cell(stroke: (top: 1.2pt, bottom: 1.2pt))[—]],
+)

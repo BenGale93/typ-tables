@@ -77,6 +77,20 @@ def summary_data() -> pl.DataFrame:
 
 
 @pytest.fixture
+def multi_stub_data() -> pl.DataFrame:
+    return pl.DataFrame(
+        {
+            "category": ["Computing", "Office", "Computing", "Office"],
+            "subcategory": ["Portable", "Seating", "Displays", "Seating"],
+            "product": ["Laptop", "Chair", "Monitor", "Desk"],
+            "region": ["North", "North", "South", "South"],
+            "units": [12, 20, 8, 5],
+            "revenue": [1200.0, 600.0, 950.0, 750.0],
+        }
+    )
+
+
+@pytest.fixture
 def column_selector_data() -> pl.DataFrame:
     """Data with a known column order, for testing integer column selectors."""
     return pl.DataFrame(

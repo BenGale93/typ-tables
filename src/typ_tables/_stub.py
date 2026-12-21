@@ -45,13 +45,31 @@ def normalize_group_selector(
     return tuple(dict.fromkeys(normalize_group_key(item) for item in items))
 
 
+def normalize_rowname_cols(rowname_col: str | list[str] | None) -> list[str] | None:
+    """Normalize the stub column argument to an ordered list of column names.
+
+    Raises:
+        ValueError: If an empty list or duplicate column names are supplied.
+    """
+    if rowname_col is None:
+        return None
+    if isinstance(rowname_col, str):
+        return [rowname_col]
+    if not rowname_col:
+        msg = "rowname_col must contain at least one column."
+        raise ValueError(msg)
+    if len(set(rowname_col)) != len(rowname_col):
+        msg = "rowname_col cannot contain duplicate columns."
+        raise ValueError(msg)
+    return list(rowname_col)
+
+
 @dataclass
 class RowInfo:
     """Container class for row information."""
 
     rownum_i: int
     group_id: ttypes.GroupKey | None = None
-    rowname: str | None = None
     group_label: str | None = None
     built: bool = False
 
@@ -134,12 +152,9 @@ class Stub:
     def from_data(
         cls,
         data: ttypes.Data[IntoDataFrame],
-        rowname_col: str | None = None,
         groupname_col: str | None = None,
     ) -> t.Self:
         """Create an instance from the underlying data."""
-        # Obtain a list of row indices from the data and initialize
-        # the `_stub` from that
         n_rows = len(data)
         row_indices = list(range(n_rows))
 
@@ -149,11 +164,10 @@ class Stub:
             else [None] * n_rows
         )
 
-        row_names = data[rowname_col].to_list() if rowname_col is not None else [None] * n_rows
-
-        # Obtain the column names from the data and initialize the
-        # `_stub` from that
-        row_info = [RowInfo(*i) for i in zip(row_indices, group_id, row_names, strict=False)]
+        row_info = [
+            RowInfo(rownum_i=row_index, group_id=group)
+            for row_index, group in zip(row_indices, group_id, strict=True)
+        ]
 
         if groupname_col is None:
             group_rows = GroupRows([])

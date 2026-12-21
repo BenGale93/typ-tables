@@ -148,19 +148,22 @@ class TypData:
 
     @classmethod
     def from_data(
-        cls, df: ttypes.Data[IntoDataFrame], rowname_col: str | None, groupname_col: str | None
+        cls,
+        df: ttypes.Data[IntoDataFrame],
+        rowname_col: list[str] | None,
+        groupname_col: str | None,
     ) -> t.Self:
         """Build `TypData` initialized from a source dataset.
 
         Args:
             df: Source DataFrame with row index column already attached.
-            rowname_col: Optional column used as the stub row label.
+            rowname_col: Ordered source columns used as stub row labels.
             groupname_col: Optional column used for row grouping.
 
         Returns:
             A `TypData` instance with default formatting, figure, and styles.
         """
-        stub = Stub.from_data(df, rowname_col=rowname_col, groupname_col=groupname_col)
+        stub = Stub.from_data(df, groupname_col=groupname_col)
         boxhead = Boxhead.from_data(df, rowname_col, groupname_col)
         return cls(
             boxhead=boxhead,
@@ -279,13 +282,23 @@ class TypData:
         """Build the header row containing the stub head and column labels."""
         column_label_styles = self._build_column_label_styles(original_data)
         stub_head_style = self._build_stub_head_style()
+        stub_columns = [col for col in columns if col.col_type == "stub"]
 
-        return Header(
-            [
-                self._get_column_label_cell(col, column_label_styles, stub_head_style)
-                for col in columns
-            ]
+        cells: list[Cell] = []
+        if stub_columns:
+            cells.append(
+                Cell(
+                    Content(self.stubhead, text_style=stub_head_style.text),
+                    colspan=len(stub_columns),
+                    cell_style=stub_head_style.cell,
+                )
+            )
+        cells.extend(
+            self._get_column_label_cell(col, column_label_styles)
+            for col in columns
+            if col.col_type != "stub"
         )
+        return Header(cells)
 
     def _build_column_label_styles(
         self, original_data: ttypes.Data[IntoDataFrame]
@@ -318,15 +331,8 @@ class TypData:
         self,
         col: ColInfo,
         column_label_styles: dict[str, StyleHolder],
-        stub_head_style: StyleHolder,
     ) -> Cell:
-        """Build one cell in the column-label header row."""
-        if col.col_type == "stub":
-            return Cell(
-                Content(self.stubhead, text_style=stub_head_style.text),
-                cell_style=stub_head_style.cell,
-            )
-
+        """Build one data-column label cell in the column-label header row."""
         header_cell_style = column_label_styles.get(col.var, self.default_styles.header_cells)
         return Cell(
             Content(col.name, text_style=header_cell_style.text), cell_style=header_cell_style.cell
@@ -656,18 +662,19 @@ class TypData:
     ) -> dict[_locators.CellPos, StyleHolder]:
         """Precompute merged styles for each addressable body cell."""
         styles: dict[_locators.CellPos, StyleHolder] = {}
-        stub_column = next((c.var for c in columns if c.col_type == "stub"), None)
+        stub_columns = [col.var for col in columns if col.col_type == "stub"]
+        stub_column_set = set(stub_columns)
 
         for style_info in self.styles:
             if isinstance(style_info, _locators.StyledLocBody):
                 for pos in style_info.resolve(data):
-                    if pos.column == stub_column:
+                    if pos.column in stub_column_set:
                         continue
                     current_style = styles.get(pos, StyleHolder())
                     styles[pos] = current_style | style_info.style[pos.row]
 
-            if isinstance(style_info, _locators.StyledLocStub) and stub_column is not None:
-                for pos in style_info.resolve(data, stub_column):
+            if isinstance(style_info, _locators.StyledLocStub) and stub_columns:
+                for pos in style_info.resolve(data, stub_columns):
                     current_style = styles.get(pos, StyleHolder())
                     styles[pos] = current_style | style_info.style[pos.row]
 
@@ -754,32 +761,55 @@ class TypData:
         style_index: SummaryStyleIndex,
     ) -> list[Cell]:
         """Build a single summary row."""
-        body_cells: list[Cell] = []
-        for col in columns:
-            if col.col_type == "stub":
-                default_style = (
-                    self.default_styles.grand_summary_stub
-                    if row.kind == "grand"
-                    else self.default_styles.summary_stub
-                )
-                cell_style = default_style | style_index.stub.get(
-                    (row.kind, row.group_id, row.position), StyleHolder()
-                )
-                content = row.label
-            else:
-                default_style = (
-                    self.default_styles.grand_summary_cell
-                    if row.kind == "grand"
-                    else self.default_styles.summary_cell
-                )
-                cell_style = default_style | style_index.body.get(
-                    (row.kind, row.group_id, row.position, col.var), StyleHolder()
-                )
-                content = row.values.get(col.var, row.missing_text)
-            body_cells.append(
-                Cell(
-                    Content(content, text_style=cell_style.text),
-                    cell_style=cell_style.cell,
-                )
-            )
+        stub_columns = [col for col in columns if col.col_type == "stub"]
+        body_cells = [
+            self._get_summary_stub_cell(row, len(stub_columns), style_index)
+            for _ in stub_columns[:1]
+        ]
+        body_cells.extend(
+            self._get_summary_data_cell(row, col, style_index)
+            for col in columns
+            if col.col_type != "stub"
+        )
         return body_cells
+
+    def _get_summary_stub_cell(
+        self,
+        row: SummaryRow,
+        colspan: int,
+        style_index: SummaryStyleIndex,
+    ) -> Cell:
+        """Build the spanning stub cell for a summary row."""
+        default_style = (
+            self.default_styles.grand_summary_stub
+            if row.kind == "grand"
+            else self.default_styles.summary_stub
+        )
+        cell_style = default_style | style_index.stub.get(
+            (row.kind, row.group_id, row.position), StyleHolder()
+        )
+        return Cell(
+            Content(row.label, text_style=cell_style.text),
+            colspan=colspan,
+            cell_style=cell_style.cell,
+        )
+
+    def _get_summary_data_cell(
+        self,
+        row: SummaryRow,
+        col: ColInfo,
+        style_index: SummaryStyleIndex,
+    ) -> Cell:
+        """Build a data cell for a summary row."""
+        default_style = (
+            self.default_styles.grand_summary_cell
+            if row.kind == "grand"
+            else self.default_styles.summary_cell
+        )
+        cell_style = default_style | style_index.body.get(
+            (row.kind, row.group_id, row.position, col.var), StyleHolder()
+        )
+        return Cell(
+            Content(row.values.get(col.var, row.missing_text), text_style=cell_style.text),
+            cell_style=cell_style.cell,
+        )

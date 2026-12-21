@@ -57,7 +57,9 @@ from typ_tables import Sides, TypTable, Typst, locators, style
 `TypTable` accepts eager DataFrame-like objects supported by Narwhals, such as
 Polars or pandas. Use the public `DataFrameLike` protocol from `typ_tables` to
 type-hint helper functions that accept the same inputs. Use `rowname_col=` for
-row labels. Use `groupname_col=` only when `rowname_col=` is also supplied.
+row labels; it accepts one column name or an ordered list of column names for
+multiple stub columns. Use `groupname_col=` only when `rowname_col=` is also
+supplied.
 
 ## Column And Row Selection
 
@@ -202,7 +204,8 @@ Common table structure methods:
 - `tab_figure(caption=...)` to wrap the table in a Typst figure.
 - `with_id("label")` to add an id to the figure.
 - `tab_footer(note)` to append footer notes.
-- `tab_stubhead(label)` to label the row-label stub column.
+- `tab_stubhead(label)` to label the row-label stub column(s). With multiple
+  stub columns, the header cell spans all stub columns.
 - `cols_label({...}, **kwargs)` to set display labels.
 - `cols_label_with(fn, columns=None)` to relabel selected columns.
 - `cols_hide(columns)` to omit columns from output while keeping them usable in selectors.
@@ -245,8 +248,9 @@ Useful locators:
 
 - `LocHeader()` for title/subtitle.
 - `LocColumnLabels(columns=None)` for column labels.
-- `LocBody(columns=None, rows=None)` for data cells.
-- `LocStub(rows=None)` for row labels.
+- `LocBody(columns=None, rows=None)` for data cells; stub columns are excluded.
+- `LocStub(rows=None, columns=None)` for row labels in all stub columns, or in
+  selected stub columns via `columns=`.
 - `LocStubhead()` for the stub head.
 - `LocRowGroup(group=None)` for row-group labels.
 - `LocSummary(groups=None, columns=None, rows=None)` for group summary values.
