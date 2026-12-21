@@ -106,6 +106,12 @@ Prefer the specialized `fmt_*` method for the data type:
   `fmt_scientific()`, `fmt_engineering()`, `fmt_currency()`, and `fmt_bytes()`
   accept `locale=` for a per-call locale override.
 - `fmt_date()`, `fmt_time()`, `fmt_datetime()`
+- `fmt_url(label=...)` and `fmt_email(display_name=...)` turn string values into
+  Typst `#link()` cells. Labels/display names can be static strings or callables
+  receiving the stripped value; `fmt_url()` also parses `[label](url)` values.
+  Missing, blank, and non-string values are left unchanged. Link destinations and
+  labels are escaped unless a label is raw `Typst`. Use `tab_style()` for colour
+  or underline styling rather than formatter arguments.
 - `fmt_tf()` for booleans
 - Formatters leave values of incompatible types unchanged and do not apply
   `pattern=` to them: numeric formatters leave booleans as `True`/`False`,

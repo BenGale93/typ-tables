@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+* `fmt_url()` and `fmt_email()` for rendering URL and email string values as
+  Typst `#link()` cells. Both accept static or callable labels/display names,
+  escape destinations and labels unless raw `Typst` is supplied, and leave
+  missing, blank, and non-string values unchanged. `fmt_url()` also parses
+  Markdown-style `[label](url)` values and strips surrounding whitespace.
 * `fmt_fraction()` for formatting numeric values as mixed fractions such as
   `"2 1/2"`. It supports `"low"`, `"med"`, and `"high"` accuracy presets or a
   fixed positive denominator with optional GCD simplification, `"inline"` and

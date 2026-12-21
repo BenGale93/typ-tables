@@ -16,7 +16,7 @@ from narwhals.typing import IntoDataFrame, IntoDataFrameT
 
 from typ_tables import _locale, _location, ttypes
 from typ_tables._constants import ROW_INDEX
-from typ_tables._escape import formatted
+from typ_tables._escape import Typst, escape_typst_string, escape_value, formatted
 from typ_tables._formats import _datetime, _numeric
 from typ_tables._formats._fractions_data import _lookup_fraction
 from typ_tables._formats._numeric import NumericSubConfig
@@ -1238,3 +1238,81 @@ class Bytes(CellFormatter[BytesOptions]):
             value_formatted = bytes_pattern.replace("{x}", value_formatted)
 
         return _apply_pattern(value_formatted, self.pattern)
+
+
+_MARKDOWN_LINK_PATTERN = re.compile(r"^\[(.+?)\]\((.+?)\)$")
+
+LinkLabel = str | Typst | t.Callable[[str], str | Typst]
+
+
+def _resolve_link_label(label: LinkLabel | None, value: str) -> str | Typst:
+    """Resolve a static or callable link label."""
+    if label is None:
+        return value
+    if callable(label):
+        return label(value)
+    return label
+
+
+def _link_markup(destination: str, label: str | Typst) -> str:
+    """Build escaped Typst link markup."""
+    escaped_destination = escape_typst_string(destination)
+    escaped_label = escape_value(label)
+    return formatted(f'#link("{escaped_destination}")[{escaped_label}]')
+
+
+@dataclass
+class Url(CellFormatter[None]):
+    """Format URL columns as Typst links."""
+
+    label: LinkLabel | None = None
+
+    def resolve_options(self, locale: _locale.Locale | None) -> None:
+        _ = locale
+
+    def fmt_value(self, value: object, options: None) -> str | None:
+        """Formats an individual value."""
+        _ = options
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            return str(value)
+
+        url = value.strip()
+        if not url:
+            return value
+
+        markdown_match = _MARKDOWN_LINK_PATTERN.match(url)
+        if markdown_match is not None:
+            label: str | Typst = markdown_match.group(1)
+            destination = markdown_match.group(2)
+        else:
+            destination = url
+            label = _resolve_link_label(self.label, url)
+
+        return _link_markup(destination, label)
+
+
+@dataclass
+class Email(CellFormatter[None]):
+    """Format email address columns as Typst mailto links."""
+
+    display_name: LinkLabel | None = None
+
+    def resolve_options(self, locale: _locale.Locale | None) -> None:
+        _ = locale
+
+    def fmt_value(self, value: object, options: None) -> str | None:
+        """Formats an individual value."""
+        _ = options
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            return str(value)
+
+        email = value.strip()
+        if not email:
+            return value
+
+        label = _resolve_link_label(self.display_name, email)
+        return _link_markup(f"mailto:{email}", label)

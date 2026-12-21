@@ -1,4 +1,4 @@
-from typ_tables._escape import Typst, escape_value, formatted
+from typ_tables._escape import Typst, escape_typst_string, escape_value, formatted
 from typ_tables._utils import OrderedSet
 
 
@@ -38,6 +38,21 @@ class TestEscapeValue:
         value = f"{formatted('$1')} trailing</typst>"
 
         assert escape_value(value) == "$1 trailing\\<\\/typst\\>"
+
+
+class TestEscapeTypstString:
+    def test_escapes_backslashes_quotes_and_whitespace(self):
+        value = 'a\\b"c\n\r\t'
+
+        assert escape_typst_string(value) == 'a\\\\b\\"c\\n\\r\\t'
+
+    def test_escapes_other_control_characters_as_unicode(self):
+        assert escape_typst_string("a\x00b\x7fc") == "a\\u{0}b\\u{7f}c"
+
+    def test_leaves_regular_characters_unchanged(self):
+        value = "https://example.com/a?b=c&d"
+
+        assert escape_typst_string(value) == value
 
 
 class TestOrderedSet:

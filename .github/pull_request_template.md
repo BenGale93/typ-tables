@@ -2,7 +2,9 @@
 
 <!-- What does this change do, and why? Link the issue it closes. -->
 
-Closes #
+Closes #<issue>
+
+<!-- Use Closes/Fixes/Resolves so merging auto-closes the issue; use Refs otherwise. -->
 
 ## Checklist
 
@@ -12,6 +14,7 @@ Closes #
 - [ ] Added a changelog entry.
 - [ ] Updated the documentation.
 - [ ] Updated any snapshots whose expected output changed.
+- [ ] PR description notes design decisions, ticket deviations, edge cases, and test evidence.
 
 ## Test evidence
 

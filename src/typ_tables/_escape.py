@@ -4,6 +4,15 @@ import re
 
 ESCAPE_PATTERN = re.compile(r"([\\#*_`$<>@\[\]=+\-/~])")
 
+TYPST_STRING_ESCAPE_PATTERN = re.compile(r'[\\"\x00-\x1f\x7f]')
+_TYPST_SIMPLE_ESCAPES = {
+    "\\": "\\\\",
+    '"': '\\"',
+    "\n": "\\n",
+    "\r": "\\r",
+    "\t": "\\t",
+}
+
 
 class Typst(str):
     """Raw Typst markup that should not be escaped.
@@ -30,6 +39,21 @@ SENTINEL_PATTERN = re.compile(re.escape(START) + ".*?" + re.escape(END), re.DOTA
 def formatted(string: str) -> str:
     """Tag a string as formatted with typst."""
     return f"{START}{string}{END}"
+
+
+def escape_typst_string(string: str) -> str:
+    """Escape a string for use inside a Typst string literal.
+
+    Backslashes, double quotes, and common whitespace characters use Typst's
+    short escape sequences. Other control characters are written as Unicode
+    escapes so they cannot terminate or corrupt the literal.
+    """
+
+    def _replace(match: re.Match[str]) -> str:
+        char = match.group(0)
+        return _TYPST_SIMPLE_ESCAPES.get(char, f"\\u{{{ord(char):x}}}")
+
+    return TYPST_STRING_ESCAPE_PATTERN.sub(_replace, string)
 
 
 def escape_value(value: object) -> Typst | str:

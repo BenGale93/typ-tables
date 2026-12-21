@@ -14,6 +14,7 @@ from typ_tables._formats import (
     Currency,
     Date,
     Datetime,
+    Email,
     Engineering,
     Fraction,
     FString,
@@ -24,6 +25,7 @@ from typ_tables._formats import (
     SubMissing,
     Tf,
     Time,
+    Url,
     fmt,
     validate_fraction_accuracy,
     validate_fraction_layout,
@@ -1361,6 +1363,81 @@ class TypTable:
                     incl_space=incl_space,
                     locale=_normalize_locale(locale),
                 ),
+                columns,
+                rows,
+            )
+        )
+        return self
+
+    def fmt_url(
+        self,
+        columns: ColumnSelector | None = None,
+        rows: RowSelector | None = None,
+        *,
+        label: str | Typst | t.Callable[[str], str | Typst] | None = None,
+    ) -> t.Self:
+        """Format selected URL strings as Typst links.
+
+        Surrounding whitespace is stripped from URL strings. A label can be a
+        static string or a callable that receives each stripped URL; by default
+        the URL itself is displayed. Markdown-style link values such as
+        `[Posit](https://posit.co)` use their own label and destination.
+
+        Link destinations are escaped as Typst string literals and labels are
+        escaped with `escape_value()`, unless a label is raw `Typst`. Values that
+        are missing, not strings, or empty after stripping whitespace are left
+        unchanged.
+
+        Args:
+            columns: Optional column selector limiting where formatting applies.
+            rows: Optional row selector limiting where formatting applies.
+            label: Optional static label or callable receiving the stripped URL.
+                Defaults to displaying the URL itself.
+
+        Returns:
+            The current table instance for chaining.
+        """
+        self._typ_data.formats.append(
+            fmt(
+                self._df,
+                Url(label=label),
+                columns,
+                rows,
+            )
+        )
+        return self
+
+    def fmt_email(
+        self,
+        columns: ColumnSelector | None = None,
+        rows: RowSelector | None = None,
+        *,
+        display_name: str | Typst | t.Callable[[str], str | Typst] | None = None,
+    ) -> t.Self:
+        """Format selected email strings as Typst `mailto:` links.
+
+        Surrounding whitespace is stripped from email strings. The display text
+        can be a static string or a callable that receives each stripped email
+        address; by default the email address itself is displayed.
+
+        Link destinations are escaped as Typst string literals and display names
+        are escaped with `escape_value()`, unless a display name is raw `Typst`.
+        Values that are missing, not strings, or empty after stripping whitespace
+        are left unchanged.
+
+        Args:
+            columns: Optional column selector limiting where formatting applies.
+            rows: Optional row selector limiting where formatting applies.
+            display_name: Optional static display text or callable receiving the
+                stripped email address. Defaults to displaying the email itself.
+
+        Returns:
+            The current table instance for chaining.
+        """
+        self._typ_data.formats.append(
+            fmt(
+                self._df,
+                Email(display_name=display_name),
                 columns,
                 rows,
             )

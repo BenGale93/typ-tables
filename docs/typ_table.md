@@ -100,6 +100,10 @@ def render_table(df: DataFrameLike) -> str:
 
 ::: typ_tables.TypTable.fmt_bytes
 
+::: typ_tables.TypTable.fmt_url
+
+::: typ_tables.TypTable.fmt_email
+
 ## Locales
 
 Locale conventions can be set for the whole table with
