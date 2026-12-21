@@ -60,6 +60,8 @@ def render_table(df: DataFrameLike) -> str:
 
 ::: typ_tables.TypTable.tab_spanner_delim
 
+::: typ_tables.TypTable.tab_spanner_label_with
+
 ::: typ_tables.TypTable.tab_footer
 
 ::: typ_tables.TypTable.summary_rows

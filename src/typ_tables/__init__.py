@@ -502,6 +502,38 @@ class TypTable:
 
         return self
 
+    def tab_spanner_label_with(
+        self,
+        fn: t.Callable[[str], str | Typst],
+        spanners: str | list[str] | None = None,
+        levels: int | list[int] | None = None,
+    ) -> t.Self:
+        """Relabel selected spanners using a mapping function.
+
+        The function receives each selected spanner's current plain string label
+        and returns the label to display. Spanner IDs and spanning columns are
+        unchanged, so existing spanner styling and later references keep working.
+        Raw `Typst` labels are left untouched.
+
+        Args:
+            fn: Function receiving the current spanner label and returning a new
+                label as a string or raw `Typst`.
+            spanners: Optional spanner ID or list of IDs to relabel. `None` targets
+                all spanners.
+            levels: Optional zero-based spanner level or list of levels to
+                relabel. `None` applies no level filter. When both `spanners` and
+                `levels` are supplied, only spanners matching both are relabelled.
+
+        Raises:
+            ValueError: If a level is negative or a referenced spanner ID does not
+                exist.
+
+        Returns:
+            The current table instance for chaining.
+        """
+        self._typ_data.spanners.label_with(fn, spanner_ids=spanners, levels=levels)
+        return self
+
     # Formatting Methods ----
     def sub_missing(
         self,

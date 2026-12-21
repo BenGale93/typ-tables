@@ -211,6 +211,8 @@ Common table structure methods:
 - `tab_spanner(label, columns=[...], id_=...)` for grouped column headers.
 - `tab_spanner(label, spanners=[...])` to build a higher-level spanner.
 - `tab_spanner_delim(delim=".")` to derive spanners from delimited column names.
+- `tab_spanner_label_with(fn, spanners=None, levels=None)` to relabel existing
+  spanners while keeping their IDs and spanning columns unchanged.
 
 Set `gather=False` on `tab_spanner()` when preserving column order matters.
 Set `id_` when duplicate spanner labels are needed or later spanner references

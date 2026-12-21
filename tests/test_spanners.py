@@ -3,6 +3,7 @@ import pytest
 from inline_snapshot import external, snapshot
 
 from typ_tables import TypTable, _style, locators, style
+from typ_tables._escape import Typst
 from typ_tables._rendering import Cell, Content
 from typ_tables._spanners import Spanner, SpannerCell, Spanners
 from typ_tables._style import CellStyleForCell
@@ -536,5 +537,138 @@ class TestTabSpannerDelim:
         assert result == external("uuid:84f675dd-d006-4029-9769-e68bac1f8438.typ")
 
         warnings = table_check(result)
+
+        assert len(warnings) == 0
+
+
+class TestTabSpannerLabelWith:
+    def test_relabel_all_spanners(self, table_check, delim_df):
+        table = TypTable(delim_df).tab_spanner_delim().tab_spanner_label_with(str.title)
+        result = table.to_typst()
+
+        assert result == external("uuid:d1daf35f-30f0-4614-b25f-77752a32910c.typ")
+
+        warnings = table_check(result)
+
+        assert len(warnings) == 0
+
+    def test_filter_by_single_spanner_id(self, table_check, delim_df):
+        table = (
+            TypTable(delim_df)
+            .tab_spanner_delim()
+            .tab_spanner_label_with(lambda label: f"Group {label}", spanners="NL_ZH")
+        )
+        result = table.to_typst()
+
+        assert result == external("uuid:7b3d94e8-377b-4593-b893-2fbd0e931b19.typ")
+
+        warnings = table_check(result)
+
+        assert len(warnings) == 0
+
+    def test_filter_by_multiple_spanner_ids_preserves_ids_for_styling(self, table_check, delim_df):
+        table = (
+            TypTable(delim_df)
+            .tab_spanner_delim()
+            .tab_spanner_label_with(lambda label: f"Group {label}", spanners=["province", "NL_NH"])
+            .tab_style(
+                text=style.TextStyle(fill="blue"),
+                locator=locators.LocSpanner(spanner_ids=["province"]),
+            )
+        )
+        result = table.to_typst()
+
+        assert result == external("uuid:2c63793c-931e-4f7d-8567-a42addaa1e2a.typ")
+
+        warnings = table_check(result)
+
+        assert len(warnings) == 0
+
+    def test_filter_by_levels(self, table_check):
+        df = pl.DataFrame({"a.b.c.x": [1], "a.b.d.x": [2]})
+        table = (
+            TypTable(df)
+            .tab_spanner_delim(delim=".")
+            .tab_spanner_label_with(str.upper, levels=[0, 2])
+        )
+        result = table.to_typst()
+
+        assert result == external("uuid:8df076b2-110a-4e4f-b171-a2a7cf6382f2.typ")
+
+        warnings = table_check(result)
+
+        assert len(warnings) == 0
+
+    def test_combine_spanners_and_levels(self, table_check, delim_df):
+        table = (
+            TypTable(delim_df)
+            .tab_spanner_delim()
+            .tab_spanner_label_with(str.title, spanners=["province", "NL_NH"], levels=1)
+        )
+        result = table.to_typst()
+
+        assert result == external("uuid:6210a1ac-1f38-4230-8ae9-535501aea387.typ")
+
+        warnings = table_check(result)
+
+        assert len(warnings) == 0
+
+    def test_skips_typst_labels_and_accepts_typst_return(self, table_check, basic_data):
+        seen = []
+
+        def relabel(label):
+            seen.append(label)
+            return Typst(f"#underline[{label}]")
+
+        table = (
+            TypTable(basic_data)
+            .tab_spanner(Typst("#strong[Numeric]"), columns=["float", "int"], id_="numeric")
+            .tab_spanner("Text", columns="string", id_="text")
+            .tab_spanner_label_with(relabel)
+        )
+        result = table.to_typst()
+
+        assert seen == ["Text"]
+        assert result == external("uuid:6da559f6-e4f5-4861-a494-d36a841a45b8.typ")
+
+        warnings = table_check(result)
+
+        assert len(warnings) == 0
+
+    def test_missing_nonnegative_level_matches_nothing(self, delim_df):
+        table = TypTable(delim_df).tab_spanner_delim()
+        before = table.to_typst()
+
+        result = table.tab_spanner_label_with(str.upper, levels=5).to_typst()
+
+        assert result == before
+
+    @pytest.mark.parametrize("levels", [-1, [-1]])
+    def test_rejects_negative_level(self, basic_data, levels):
+        table = TypTable(basic_data).tab_spanner("Numeric", columns=["float", "int"])
+
+        with pytest.raises(ValueError, match="Level may not be negative"):
+            table.tab_spanner_label_with(str.upper, levels=levels)
+
+    def test_rejects_unknown_spanner_ids(self, basic_data):
+        table = TypTable(basic_data).tab_spanner("Numeric", columns=["float", "int"])
+
+        with pytest.raises(ValueError, match=r"Spanner ids not found: \['missing'\]"):
+            table.tab_spanner_label_with(str.upper, spanners=["missing"])
+
+    def test_polars_and_pandas_output_match(self, table_check, delim_df):
+        table = TypTable(delim_df).tab_spanner_delim().tab_spanner_label_with(str.title)
+        polars_result = table.to_typst()
+
+        pandas_result = (
+            TypTable(delim_df.to_pandas())
+            .tab_spanner_delim()
+            .tab_spanner_label_with(str.title)
+            .to_typst()
+        )
+
+        assert pandas_result == polars_result
+
+        warnings = table_check(pandas_result)
 
         assert len(warnings) == 0
