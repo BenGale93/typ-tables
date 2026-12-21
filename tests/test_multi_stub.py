@@ -132,6 +132,26 @@ class TestMultiStubRendering:
 
         assert len(warnings) == 0
 
+    def test_hide_all_stub_columns_removes_spanner_over_stubs(
+        self, table_check, multi_stub_data
+    ) -> None:
+        table = (
+            TypTable(multi_stub_data, rowname_col=["category", "product"])
+            .tab_spanner("Product Info", columns=["category", "product"])
+            .cols_hide(["category", "product"])
+        )
+        result = table.to_typst()
+        expected = TypTable(
+            multi_stub_data.select(["subcategory", "region", "units", "revenue"])
+        ).to_typst()
+
+        assert result == expected
+        assert "Product Info" not in result
+
+        warnings = table_check(result)
+
+        assert len(warnings) == 0
+
     def test_hide_one_stub_column_keeps_remaining_stub(self, table_check, multi_stub_data) -> None:
         table = (
             TypTable(multi_stub_data, rowname_col=["category", "product"])
@@ -178,6 +198,22 @@ class TestMultiStubStyling:
         assert result.count("#text(fill: blue)") == 4
         assert "#text(fill: blue)[Laptop]" in result
         assert "#text(fill: blue)[Computing]" not in result
+
+        warnings = table_check(result)
+
+        assert len(warnings) == 0
+
+    def test_loc_stub_integer_column_uses_source_order(self, table_check, multi_stub_data) -> None:
+        df = multi_stub_data.select(["category", "product", "units"])
+        table = TypTable(df, rowname_col=["product", "category"]).tab_style(
+            locator=locators.LocStub(columns=0),
+            text=style.TextStyle(fill="blue"),
+        )
+        result = table.to_typst()
+
+        assert result.count("#text(fill: blue)") == 4
+        assert "#text(fill: blue)[Computing]" in result
+        assert "#text(fill: blue)[Laptop]" not in result
 
         warnings = table_check(result)
 

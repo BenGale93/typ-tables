@@ -349,8 +349,12 @@ class TypData:
 
     def _get_spanner_headers(self, columns: list[ColInfo]) -> list[Header]:
         """Build all configured spanner rows above the column labels."""
-        spanners = list(reversed(self.spanners.build_spanners([col.var for col in columns])))
-        if not spanners:
+        spanner_rows = [
+            row
+            for row in reversed(self.spanners.build_spanners([col.var for col in columns]))
+            if any(cell.id_ is not None for cell in row)
+        ]
+        if not spanner_rows:
             return []
 
         spanner_styles = self._build_spanner_styles()
@@ -363,7 +367,7 @@ class TypData:
                     for span_cell in row
                 ]
             )
-            for row in spanners
+            for row in spanner_rows
         ]
 
     def _build_spanner_styles(self) -> dict[str | None, StyleHolder]:
