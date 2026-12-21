@@ -4,6 +4,7 @@ import typing as t
 from dataclasses import replace
 
 import narwhals as nw
+from narwhals.exceptions import ColumnNotFoundError
 from narwhals.typing import IntoDataFrame
 
 from typ_tables import _locale, locators, ttypes
@@ -35,7 +36,7 @@ from typ_tables._location import ColumnSelector, RowSelector, resolve_columns
 from typ_tables._locators import SummaryRowSelector
 from typ_tables._rendering import Table
 from typ_tables._spanners import Spanner
-from typ_tables._stub import normalize_group_selector
+from typ_tables._stub import normalize_group_selector, normalize_rowname_cols
 from typ_tables._summary import SummarySpec, validate_side
 from typ_tables._typ_data import Heading, TypData
 from typ_tables._utils import OrderedSet
@@ -93,7 +94,7 @@ class TypTable:
     def __init__(
         self,
         df: DataFrameLike,
-        rowname_col: str | None = None,
+        rowname_col: str | list[str] | None = None,
         groupname_col: str | None = None,
         locale: str | None = None,
     ) -> None:
@@ -101,8 +102,11 @@ class TypTable:
 
         Args:
             df: Input DataFrame supported by Narwhals.
-            rowname_col: Optional column used as row labels (stub column).
-            groupname_col: Optional column used to group rows.
+            rowname_col: Optional column or ordered list of columns used as row
+                labels (stub columns). Multiple stub columns stay together at the
+                left of the table in the order supplied.
+            groupname_col: Optional column used to group rows. Requires at least
+                one stub column.
             locale: Optional locale identifier used as the table-level formatting
                 locale, such as `"en-US"` or `"de-DE"`. Identifiers are matched
                 case-insensitively and `_` is accepted in place of `-`. When unset,
@@ -111,21 +115,30 @@ class TypTable:
                 conventions.
 
         Raises:
-            ValueError: If `df` has zero columns.
-            ValueError: If `groupname_col` is set without `rowname_col`.
-            ValueError: If `locale` is not a recognised locale.
+            ValueError: If `df` has zero columns, `rowname_col` is an empty list or
+                contains duplicates, `groupname_col` is set without `rowname_col`,
+                or `locale` is not a recognised locale.
+            ColumnNotFoundError: If any `rowname_col` column is not in `df`.
         """
         if not len(df.columns):
             msg = "Data must have at least one column."
             raise ValueError(msg)
-        if rowname_col is None and groupname_col is not None:
+        rowname_cols = normalize_rowname_cols(rowname_col)
+        if rowname_cols is None and groupname_col is not None:
             msg = "If groupname_col is provided, so must rowname_col."
             raise ValueError(msg)
         normalized_locale = _normalize_locale(locale)
         self._df = nw.from_native(t.cast("IntoDataFrame", df), eager_only=True).with_row_index(
             ROW_INDEX
         )
-        self._typ_data = TypData.from_data(self._df, rowname_col, groupname_col)
+        if rowname_cols is not None:
+            available_columns = [col for col in self._df.columns if col != ROW_INDEX]
+            missing_columns = [col for col in rowname_cols if col not in available_columns]
+            if missing_columns:
+                raise ColumnNotFoundError.from_missing_and_available_column_names(
+                    missing_columns, available_columns
+                )
+        self._typ_data = TypData.from_data(self._df, rowname_cols, groupname_col)
         self._typ_data.tab_options = replace(self._typ_data.tab_options, locale=normalized_locale)
 
     def to_typst(self) -> str:
@@ -206,7 +219,8 @@ class TypTable:
         """Set the label shown in the stub header cell.
 
         The stub head is the top-left header cell above the row-label stub
-        column. This method changes only that stub-head label; it does not
+        columns. When multiple stub columns are configured, the label cell spans
+        all of them. This method changes only that stub-head label; it does not
         rename row labels or data columns. The cell is only visible when the
         table has a stub column.
 

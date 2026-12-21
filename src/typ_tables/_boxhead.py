@@ -30,6 +30,13 @@ class ColInfo:
 class Boxhead(list[ColInfo]):
     """Represents the boxhead of the table."""
 
+    def __init__(
+        self, columns: t.Iterable[ColInfo] = (), *, stub_order: list[str] | None = None
+    ) -> None:
+        """Initialise the boxhead with optional explicit stub column order."""
+        super().__init__(columns)
+        self.stub_order = stub_order
+
     def __len__(self) -> int:
         """Number of columns the boxhead will render to."""
         return len(self.get_stub_and_default_columns())
@@ -46,7 +53,7 @@ class Boxhead(list[ColInfo]):
             indx = boxh_cols.index(col)
             new_boxhead.append(self[indx])
 
-        return type(self)(new_boxhead)
+        return type(self)(new_boxhead, stub_order=self.stub_order)
 
     def set_cols_hidden(self, col_names: t.Iterable[str]) -> None:
         """Sets the columns as hidden."""
@@ -87,21 +94,30 @@ class Boxhead(list[ColInfo]):
 
     def get_stub_and_default_columns(self) -> list[ColInfo]:
         """Gets the stub and then default columns."""
-        return [*self._get_columns_of_type("stub"), *self.get_default_columns()]
+        stub_columns = self._get_columns_of_type("stub")
+        if self.stub_order is not None:
+            by_var = {col.var: col for col in stub_columns}
+            ordered_stubs = [by_var.pop(var) for var in self.stub_order if var in by_var]
+            ordered_stubs.extend(by_var.values())
+            stub_columns = ordered_stubs
+        return [*stub_columns, *self.get_default_columns()]
 
     def _get_columns_of_type(self, col_type: ColType) -> list[ColInfo]:
         return [c for c in self if c.col_type == col_type]
 
     @classmethod
     def from_data(
-        cls, data: ttypes.Data[IntoDataFrame], rowname_col: str | None, groupname_col: str | None
+        cls,
+        data: ttypes.Data[IntoDataFrame],
+        rowname_cols: list[str] | None,
+        groupname_col: str | None,
     ) -> t.Self:
         """Creates boxhead from the given data."""
         boxhead = cls([])
         for name in data.columns:
             if name == _constants.ROW_INDEX:
                 continue
-            if name == rowname_col:
+            if rowname_cols is not None and name in rowname_cols:
                 col_type = "stub"
             elif name == groupname_col:
                 col_type = "row_group"
@@ -109,4 +125,4 @@ class Boxhead(list[ColInfo]):
                 col_type = "default"
             col_info = ColInfo(var=name, col_type=col_type, column_align="auto")
             boxhead.append(col_info)
-        return boxhead
+        return cls(boxhead, stub_order=rowname_cols)

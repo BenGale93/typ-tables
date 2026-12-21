@@ -249,21 +249,27 @@ class StyledLocStub(_RowStyledLoc):
     """Styled marker locator selecting the table stub region."""
 
     rows: RowSelector | None = None
+    columns: ColumnSelector | None = None
 
-    def resolve(self, data: Data[IntoDataFrame], rowname_col: str) -> list[CellPos]:
+    def resolve(self, data: Data[IntoDataFrame], stub_columns: list[str]) -> list[CellPos]:
         """Resolve which cells in data to apply the style to."""
         rows = resolve_rows(data, self.rows)
+        if self.columns is None:
+            selected_columns = stub_columns
+        else:
+            selected_columns = [
+                column for column in resolve_columns(data, self.columns) if column in stub_columns
+            ]
 
-        return [CellPos(column=rowname_col, row=r) for r in rows]
+        return [CellPos(column=column, row=r) for r in rows for column in selected_columns]
 
 
 @dataclass
 class LocStub(_RowStyleLocator[StyledLocStub]):
-    """Select row-label cells in the table stub.
+    """Select row-label cells in one or more table stub columns.
 
-    The stub is the left-hand column created from `rowname_col`. By default, all
-    stub cells are selected. Use `rows` to limit the style rule to specific row
-    labels.
+    By default, cells in every stub column are selected. Use `rows` to limit the
+    style rule to specific rows and `columns` to target particular stub columns.
     """
 
     rows: RowSelector | None = None
@@ -272,9 +278,16 @@ class LocStub(_RowStyleLocator[StyledLocStub]):
     Accepts any [`RowSelector`][typ_tables.RowSelector]. `None` selects all
     stub rows.
     """
+    columns: ColumnSelector | None = None
+    """Stub columns whose cells should be selected.
+
+    Accepts any [`ColumnSelector`][typ_tables.ColumnSelector] resolved against
+    the source columns. `None` selects all stub columns. Selected columns that
+    are not stub columns are ignored.
+    """
 
     def _build_styled(self, style: list[StyleHolder]) -> StyledLocStub:
-        return StyledLocStub(style=style, rows=self.rows)
+        return StyledLocStub(style=style, rows=self.rows, columns=self.columns)
 
 
 Groups = list[GroupKey]

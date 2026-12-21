@@ -19,6 +19,10 @@ Some locators select a single table region and need no arguments, such as
 or row groups. Column-based locators use `ColumnSelector`; row-based locators
 use `RowSelector`.
 
+`LocStub` targets every stub column by default and accepts `columns=` to select
+particular stub columns by source name or selector. `LocBody` excludes all stub
+columns, even when multiple stub columns are configured.
+
 Summary rows have dedicated locators: `LocSummary` and `LocSummaryStub` for
 group summaries, and `LocGrandSummary` and `LocGrandSummaryStub` for grand
 summaries. Their `rows=` argument uses `SummaryRowSelector`, accepting summary
