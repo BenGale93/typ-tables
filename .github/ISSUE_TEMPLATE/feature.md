@@ -2,6 +2,7 @@
 name: New Feature
 about: Suggest a new feature.
 labels: [feature]
+type: Feature
 ---
 
 ## Suggestion

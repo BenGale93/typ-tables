@@ -2,6 +2,7 @@
 name: Bug Report
 about: Report a bug in typ-tables
 labels: [bug]
+type: Bug
 ---
 
 ## Description
