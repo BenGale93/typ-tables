@@ -6,7 +6,7 @@ import polars as pl
 import pytest
 from inline_snapshot import external
 
-from typ_tables import Sides, TypTable, _style, locators, style, ttypes
+from typ_tables import Sides, TypTable, _locators, _style, locators, style, ttypes
 
 
 class TestAttributesMatch:
@@ -83,6 +83,111 @@ class TestCellStyle:
 
         assert isinstance(sides_b, _style.Sides)
         assert sides_b.top == "30pt"
+
+
+class TestLocatorStyleResolution:
+    @pytest.mark.parametrize(
+        ("locator", "styled_type", "selectors"),
+        [
+            (_locators.LocHeader(), _locators.StyledLocHeader, {}),
+            (
+                _locators.LocColumnLabels(columns="int"),
+                _locators.StyledLocColumnLabels,
+                {"columns": "int"},
+            ),
+            (_locators.LocStubhead(), _locators.StyledLocStubhead, {}),
+            (
+                _locators.LocRowGroup(group="group_a"),
+                _locators.StyledLocRowGroup,
+                {"group": "group_a"},
+            ),
+            (
+                _locators.LocSpanner(spanner_ids=["sales"]),
+                _locators.StyledLocSpanner,
+                {"spanner_ids": ["sales"]},
+            ),
+            (
+                _locators.LocSummary(groups="group_a", columns="int", rows="Total"),
+                _locators.StyledLocSummary,
+                {"groups": "group_a", "columns": "int", "rows": "Total"},
+            ),
+            (
+                _locators.LocSummaryStub(groups=["group_a"], rows=0),
+                _locators.StyledLocSummaryStub,
+                {"groups": ["group_a"], "rows": 0},
+            ),
+            (
+                _locators.LocGrandSummary(columns="int", rows=-1),
+                _locators.StyledLocGrandSummary,
+                {"columns": "int", "rows": -1},
+            ),
+            (
+                _locators.LocGrandSummaryStub(rows=["Total"]),
+                _locators.StyledLocGrandSummaryStub,
+                {"rows": ["Total"]},
+            ),
+            (_locators.LocFooter(), _locators.StyledLocFooter, {}),
+        ],
+        ids=[
+            "header",
+            "column-labels",
+            "stubhead",
+            "row-group",
+            "spanner",
+            "summary",
+            "summary-stub",
+            "grand-summary",
+            "grand-summary-stub",
+            "footer",
+        ],
+    )
+    def test_single_style_locator_resolves_style(self, basic_data, locator, styled_type, selectors):
+        styled = locator._apply_style(
+            basic_data,
+            text=style.TextStyle(size="20pt"),
+            cell=style.CellStyle(fill="red"),
+        )
+
+        assert type(styled) is styled_type
+        assert styled.style == _style.StyleHolder(
+            text=_style.TextStyleForCell(size="20pt"),
+            cell=_style.CellStyleForCell(fill="red"),
+        )
+        for name, expected in selectors.items():
+            assert getattr(styled, name) == expected
+
+    @pytest.mark.parametrize(
+        ("locator", "styled_type", "selectors"),
+        [
+            (
+                _locators.LocBody(columns="int", rows=[0, 2]),
+                _locators.StyledLocBody,
+                {"columns": "int", "rows": [0, 2]},
+            ),
+            (
+                _locators.LocStub(rows=[1, 3]),
+                _locators.StyledLocStub,
+                {"rows": [1, 3]},
+            ),
+        ],
+        ids=["body", "stub"],
+    )
+    def test_row_style_locator_resolves_style(self, basic_data, locator, styled_type, selectors):
+        styled = locator._apply_style(
+            basic_data,
+            text=style.TextStyle(size="20pt"),
+            cell=style.CellStyle(fill="red"),
+        )
+
+        assert type(styled) is styled_type
+        assert styled.style == [
+            _style.StyleHolder(
+                text=_style.TextStyleForCell(size="20pt"),
+                cell=_style.CellStyleForCell(fill="red"),
+            )
+        ] * len(basic_data)
+        for name, expected in selectors.items():
+            assert getattr(styled, name) == expected
 
 
 class TestStyleHeader:
