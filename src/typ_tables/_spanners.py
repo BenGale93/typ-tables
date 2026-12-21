@@ -91,13 +91,18 @@ class Spanners:
         return level
 
     def _validate_new_spanner(self, spanner: Spanner, level: int | None) -> None:
-        if level is not None and level < 0:
-            msg = f"Level may not be negative. Got: '{level}'."
-            raise ValueError(msg)
+        if level is not None:
+            self._validate_level(level)
 
         current_ids = self.get_ids()
         if spanner.id_ in current_ids:
             msg = f"Spanner id '{spanner.id_}' already exists."
+            raise ValueError(msg)
+
+    @staticmethod
+    def _validate_level(level: int) -> None:
+        if level < 0:
+            msg = f"Level may not be negative. Got: '{level}'."
             raise ValueError(msg)
 
     def _infer_level(self, spanner: Spanner) -> int:
@@ -149,12 +154,15 @@ class Spanners:
             else:
                 del self._spanners[level]
 
-    def get_columns(self, spanner_ids: list[str]) -> OrderedSet[str]:
+    def _validate_spanner_ids(self, spanner_ids: list[str]) -> None:
         missing_spanner_ids = set(spanner_ids) - self.get_ids()
         if missing_spanner_ids:
             missing = sorted(missing_spanner_ids)
             msg = f"Spanner ids not found: {missing!r}."
             raise ValueError(msg)
+
+    def get_columns(self, spanner_ids: list[str]) -> OrderedSet[str]:
+        self._validate_spanner_ids(spanner_ids)
 
         columns = []
         for spanners in self._spanners.values():
@@ -163,6 +171,33 @@ class Spanners:
                     columns.extend(spanner.spanning)
 
         return OrderedSet(columns)
+
+    def label_with(
+        self,
+        fn: t.Callable[[str], str | Typst],
+        spanner_ids: str | list[str] | None = None,
+        levels: int | list[int] | None = None,
+    ) -> None:
+        selected_ids: list[str] | None = None
+        if spanner_ids is not None:
+            selected_ids = [spanner_ids] if isinstance(spanner_ids, str) else spanner_ids
+            self._validate_spanner_ids(selected_ids)
+
+        selected_levels: list[int] | None = None
+        if levels is not None:
+            selected_levels = [levels] if isinstance(levels, int) else levels
+            for level in selected_levels:
+                self._validate_level(level)
+
+        for level, spanners in self._spanners.items():
+            if selected_levels is not None and level not in selected_levels:
+                continue
+            for spanner in spanners:
+                if selected_ids is not None and spanner.id_ not in selected_ids:
+                    continue
+                if isinstance(spanner.label, Typst):
+                    continue
+                spanner.label = fn(spanner.label)
 
     def build_spanners(self, columns: list[str]) -> list[list[SpannerCell]]:
         return [

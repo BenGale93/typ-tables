@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+* `TypTable.tab_spanner_label_with(fn, spanners=None, levels=None)` for
+  relabelling existing spanners with a function, optionally filtered by spanner
+  ID, zero-based level, or both. Spanner IDs and spanning columns are unchanged,
+  and raw `Typst` labels are skipped.
 * `fmt_url()` and `fmt_email()` for rendering URL and email string values as
   Typst `#link()` cells. Both accept static or callable labels/display names,
   escape destinations and labels unless raw `Typst` is supplied, and leave
