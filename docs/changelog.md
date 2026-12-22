@@ -40,7 +40,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   scientific exponent symbols, and byte decimal/group marks. Explicit formatter
   arguments take precedence over locale values. Without a locale, output is
   unchanged and the host OS locale is never read. Date/time locale conventions
-  are not included yet.
+  are not included yet. Omitting `locale=` in `tab_options()` preserves the
+  current locale; passing `locale=None` clears a previously set locale.
 * `min_sep_threshold=` on `fmt_number`, `fmt_integer`, `fmt_percentage`,
   `fmt_currency`, and `fmt_bytes` to control how many integer digits are needed
   before digit-group separators appear. The default `1` preserves existing

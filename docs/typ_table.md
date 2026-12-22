@@ -159,9 +159,9 @@ typst = (
 ```
 
 Without a locale, formatting keeps the existing defaults exactly and the host
-OS locale is never read. Passing `locale=None` to `tab_options()` preserves the
-current table locale, and omitting `column_labels_hidden` preserves its current
-setting.
+OS locale is never read. Omitting `locale=` in `tab_options()` preserves the
+current table locale; passing `locale=None` clears it. Omitting
+`column_labels_hidden` preserves its current setting.
 
 ### Digit grouping thresholds
 

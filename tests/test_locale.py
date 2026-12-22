@@ -209,6 +209,11 @@ class TestTableLocale:
 
         assert table._typ_data.tab_options.locale == "de"
 
+    def test_tab_options_clears_locale_with_explicit_none(self):
+        table = TypTable(pl.DataFrame({"n": [1]}), locale="fr-FR").tab_options(locale=None)
+
+        assert table._typ_data.tab_options.locale is None
+
     def test_tab_options_preserves_hidden_labels_when_setting_locale(self):
         table = TypTable(pl.DataFrame({"n": [1]})).tab_options(column_labels_hidden=True)
         table = table.tab_options(locale="de-DE")
