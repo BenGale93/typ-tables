@@ -81,6 +81,22 @@ class Boxhead(list[ColInfo]):
             if new_label is not None:
                 col.column_label = new_label
 
+    def label_with(self, fn: t.Callable[[str], str | _escape.Typst], columns: list[str]) -> None:
+        """Relabel selected columns using a function of their current label.
+
+        The function receives each column's current plain string label (the
+        explicit label if set, otherwise the source column name) and returns
+        the new label. Raw Typst labels are left unchanged.
+        """
+        columns_set = set(columns)
+        for col in self:
+            if col.var not in columns_set:
+                continue
+            if isinstance(col.column_label, _escape.Typst):
+                continue
+            current_label = col.column_label if col.column_label is not None else col.var
+            col.column_label = fn(current_label)
+
     def get_group_column_name(self) -> str | None:
         """Gets the default columns."""
         row_group_cols = self._get_columns_of_type("row_group")

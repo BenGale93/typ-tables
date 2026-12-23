@@ -57,6 +57,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+* `cols_label_with(fn)` now passes each column's current displayed label to
+  `fn` instead of its source column name, matching Great Tables 1.3.0. After
+  `cols_label()` sets a label, `cols_label_with()` receives that label, so
+  the two methods compose. Labels set as raw `Typst` are left unchanged.
+  Source column names and selectors are unaffected. If you relied on
+  `cols_label_with()` receiving source names after `cols_label()`, update
+  your function accordingly.
 * `fmt_currency` defaults to the currency's decimal places (zero when undefined).
   Set `decimals` explicitly to override this default.
 

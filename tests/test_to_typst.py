@@ -522,6 +522,80 @@ class TestLabelColumnsWith:
 
         assert len(warnings) == 0
 
+    def test_chaining_after_cols_label(self, table_check, basic_data):
+        table = (
+            TypTable(basic_data).cols_label(string="Text", int="Integer").cols_label_with(str.upper)
+        )
+        result = table.to_typst()
+
+        assert "[TEXT]" in result
+        assert "[INTEGER]" in result
+        assert "[FLOAT]" in result
+        assert "[STRING]" not in result
+        assert "[INT]" not in result
+
+        warnings = table_check(result)
+
+        assert len(warnings) == 0
+
+    def test_chaining_after_cols_label_with(self, table_check, basic_data):
+        table = TypTable(basic_data).cols_label_with(str.upper).cols_label_with(lambda x: f"[{x}]")
+        result = table.to_typst()
+
+        assert "\\[STRING\\]" in result
+        assert "\\[INT\\]" in result
+        assert "\\[FLOAT\\]" in result
+
+        warnings = table_check(result)
+
+        assert len(warnings) == 0
+
+    def test_selected_columns_only(self, table_check, basic_data):
+        table = TypTable(basic_data).cols_label_with(str.upper, columns=["string", "int"])
+        result = table.to_typst()
+
+        assert "[STRING]" in result
+        assert "[INT]" in result
+        assert "[float]" in result
+
+        warnings = table_check(result)
+
+        assert len(warnings) == 0
+
+    def test_typst_labels_skipped(self, table_check, basic_data):
+        table = (
+            TypTable(basic_data)
+            .cols_label(string=Typst("#strong[String]"))
+            .cols_label_with(str.upper)
+        )
+        result = table.to_typst()
+
+        assert "#strong[String]" in result
+        assert "[INT]" in result
+        assert "[FLOAT]" in result
+        assert "[STRING]" not in result
+
+        warnings = table_check(result)
+
+        assert len(warnings) == 0
+
+    def test_source_selector_after_relabel(self, table_check, basic_data):
+        table = (
+            TypTable(basic_data)
+            .cols_label(string="Text")
+            .cols_label_with(str.upper, columns="string")
+        )
+        result = table.to_typst()
+
+        assert "[TEXT]" in result
+        assert "[int]" in result
+        assert "[float]" in result
+        assert "[STRING]" not in result
+
+        warnings = table_check(result)
+
+        assert len(warnings) == 0
+
 
 class TestEdgeCases:
     def test_group_column_with_align_set(self, table_check, group_data):
