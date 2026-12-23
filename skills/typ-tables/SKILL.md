@@ -207,7 +207,7 @@ Common table structure methods:
 - `tab_stubhead(label)` to label the row-label stub column(s). With multiple
   stub columns, the header cell spans all stub columns.
 - `cols_label({...}, **kwargs)` to set display labels.
-- `cols_label_with(fn, columns=None)` to relabel selected columns.
+- `cols_label_with(fn, columns=None)` to relabel selected columns. `fn` receives each column's current label (the label set by `cols_label()`, or the source name if unset); raw `Typst` labels are left unchanged.
 - `cols_hide(columns)` to omit columns from output while keeping them usable in selectors.
 - `cols_align(align, columns=None)` for column label and body alignment.
 - `cols_move(columns, after="column_name")` to reorder visible table columns.

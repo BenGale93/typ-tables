@@ -1572,20 +1572,22 @@ class TypTable:
     ) -> t.Self:
         """Relabel selected columns using a mapping function.
 
-        The function receives each selected source column name and returns the
-        label to display. This method changes only the visible column labels;
-        source column names and body values are unchanged.
+        The function receives each selected column's current plain string label
+        (the explicit label set by a previous cols_label() call, otherwise
+        the source column name) and returns the label to display. Raw Typst
+        labels are left unchanged. Source column names and selectors are
+        unaffected, so later calls can still reference columns by their
+        original names.
 
         Args:
-            fn: Function receiving current column name and returning new label.
+            fn: Function receiving current column label and returning new label.
             columns: Optional column selector; defaults to all columns.
 
         Returns:
             The current table instance for chaining.
         """
         columns_to_relabel = resolve_columns(self._df, columns)
-        new_labels = {col: fn(col) for col in columns_to_relabel}
-        self._typ_data.boxhead.set_cols_label(new_labels)
+        self._typ_data.boxhead.label_with(fn, columns_to_relabel)
         return self
 
     def cols_move(self, columns: ColumnSelector, after: str) -> t.Self:
