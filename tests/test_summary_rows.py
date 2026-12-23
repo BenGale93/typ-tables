@@ -121,6 +121,21 @@ class TestGrandSummaryRows:
 
         assert len(warnings) == 0
 
+    def test_grand_summary_after_clearing_table_locale(self, table_check, summary_data):
+        table = (
+            TypTable(summary_data, rowname_col="product", locale="de-DE")
+            .fmt_number(columns="revenue", decimals=1)
+            .tab_options(locale=None)
+            .grand_summary_rows(fns={"Grand Total": nw.col("revenue").sum()})
+        )
+        result = table.to_typst()
+
+        assert "[3,500.0]" in result
+
+        warnings = table_check(result)
+
+        assert len(warnings) == 0
+
     def test_grand_summary_missing_and_non_numeric_values(self, table_check):
         df = pl.DataFrame(
             {

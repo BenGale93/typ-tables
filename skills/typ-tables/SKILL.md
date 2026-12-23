@@ -150,7 +150,7 @@ table = (
 - Precedence: explicit formatter arguments win over the per-call `locale=`,
   which wins over the table-level locale, which wins over existing defaults.
 - `tab_options(locale=...)` can be called before or after `fmt_*` methods.
-  Passing `locale=None` to `tab_options()` preserves the current locale.
+  Omitting `locale=` preserves the current locale; passing `locale=None` clears it.
 - With no locale configured, output is unchanged and the host OS locale is
   never read. Date and time formatting does not yet use locale conventions.
 - Invalid locale identifiers raise `ValueError` immediately.

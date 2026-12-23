@@ -1,5 +1,6 @@
 """Package for creating Typst Tables from DataFrames."""
 
+import enum
 import typing as t
 from dataclasses import replace
 
@@ -74,6 +75,18 @@ def _create_table_string(original_data: ttypes.Data[IntoDataFrame], typ: TypData
 
 
 P = t.ParamSpec("P")
+
+
+class _Unset(enum.Enum):
+    """Singleton sentinel for omitted keyword arguments."""
+
+    UNSET = enum.auto()
+
+    def __repr__(self) -> str:
+        return "UNSET"
+
+
+_UNSET = _Unset.UNSET
 
 
 def _normalize_locale(locale: str | None) -> str | None:
@@ -1713,7 +1726,10 @@ class TypTable:
         return self
 
     def tab_options(
-        self, *, column_labels_hidden: bool | None = None, locale: str | None = None
+        self,
+        *,
+        column_labels_hidden: bool | None = None,
+        locale: str | _Unset | None = _UNSET,
     ) -> t.Self:
         """Modify the table output options.
 
@@ -1721,15 +1737,16 @@ class TypTable:
             column_labels_hidden: An option to hide the column labels. Passing `None`
                 (or omitting it) preserves the current setting.
             locale: Optional locale identifier for table-level formatting. Overrides
-                any locale set in the constructor; passing `None` preserves the
-                current locale.
+                any locale set in the constructor. Omit to preserve the current
+                locale; pass `None` to clear it.
 
         Returns:
             The current table instance for chaining.
         """
-        effective_locale = (
-            self._typ_data.tab_options.locale if locale is None else _normalize_locale(locale)
-        )
+        if locale is _UNSET:
+            effective_locale = self._typ_data.tab_options.locale
+        else:
+            effective_locale = _normalize_locale(locale)
         effective_hidden = (
             self._typ_data.tab_options.column_labels_hidden
             if column_labels_hidden is None

@@ -2161,6 +2161,26 @@ class TestLocaleFormatting:
         assert "[1.234,50]" in result
         assert len(table_check(result)) == 0
 
+    def test_tab_options_clears_locale_after_formatter(self, table_check):
+        df = pl.DataFrame({"n": [1234.5]})
+        table = TypTable(df, locale="de-DE").fmt_number(columns="n")
+        result = table.tab_options(locale=None).to_typst()
+
+        assert "[1,234.50]" in result
+        assert len(table_check(result)) == 0
+
+    def test_tab_options_clears_table_locale_but_keeps_per_call_locale(self, table_check):
+        df = pl.DataFrame({"n": [1234.5]})
+        result = (
+            TypTable(df, locale="de-DE")
+            .fmt_number(columns="n", locale="fr-FR")
+            .tab_options(locale=None)
+            .to_typst()
+        )
+
+        assert "[1\u202f234,50]" in result
+        assert len(table_check(result)) == 0
+
     def test_per_call_locale_overrides_table_locale(self, table_check):
         df = pl.DataFrame({"n": [1234.5]})
         table = TypTable(df, locale="de-DE")
