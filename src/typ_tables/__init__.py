@@ -1,5 +1,6 @@
 """Package for creating Typst Tables from DataFrames."""
 
+import enum
 import typing as t
 from dataclasses import replace
 
@@ -76,11 +77,16 @@ def _create_table_string(original_data: ttypes.Data[IntoDataFrame], typ: TypData
 P = t.ParamSpec("P")
 
 
-class _Unset:
-    """Sentinel type for omitted keyword arguments."""
+class _Unset(enum.Enum):
+    """Singleton sentinel for omitted keyword arguments."""
+
+    UNSET = enum.auto()
+
+    def __repr__(self) -> str:
+        return "UNSET"
 
 
-_UNSET = _Unset()
+_UNSET = _Unset.UNSET
 
 
 def _normalize_locale(locale: str | None) -> str | None:
@@ -1737,7 +1743,7 @@ class TypTable:
         Returns:
             The current table instance for chaining.
         """
-        if isinstance(locale, _Unset):
+        if locale is _UNSET:
             effective_locale = self._typ_data.tab_options.locale
         else:
             effective_locale = _normalize_locale(locale)

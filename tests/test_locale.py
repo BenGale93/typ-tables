@@ -1,7 +1,7 @@
 import polars as pl
 import pytest
 
-from typ_tables import TypTable, _locale
+from typ_tables import _UNSET, TypTable, _locale
 from typ_tables._formats import Formatter
 
 
@@ -213,6 +213,9 @@ class TestTableLocale:
         table = TypTable(pl.DataFrame({"n": [1]}), locale="fr-FR").tab_options(locale=None)
 
         assert table._typ_data.tab_options.locale is None
+
+    def test_unset_sentinel_repr(self):
+        assert repr(_UNSET) == "UNSET"
 
     def test_tab_options_preserves_hidden_labels_when_setting_locale(self):
         table = TypTable(pl.DataFrame({"n": [1]})).tab_options(column_labels_hidden=True)
