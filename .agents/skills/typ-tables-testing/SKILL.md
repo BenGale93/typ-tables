@@ -32,12 +32,12 @@ and the relevant test module before editing.
 ## Run tests without tripping the coverage gate
 
 - Use `uv run python` for ad-hoc Python; system `python` is Python 2.7.
-- For a focused run, use `uv run pytest tests/ -k <expr>`. Do not use
-  `just test -k <expr>`: `just test` enforces 100% branch coverage after the
-  full suite.
+- For a focused run, use `uv run pytest tests/ -k <expr>`; avoid `just test -k
+  <expr>`, which enforces the 100% branch-coverage gate after a partial suite.
 - Before finishing, run the full gate with `just lint && just check`.
   `just lint` rewrites files; `just check` is read-only and fails if formatting
-  is needed. `just test` runs the full tests and coverage gate.
+  is needed. `just test` is the command that runs the full suite plus the
+  coverage gate.
 
 ## Update external snapshots safely
 

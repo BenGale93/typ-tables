@@ -12,9 +12,10 @@ implementation or review request alone.
 1. Read `AGENTS.md`, `CONTRIBUTING.md`, and
    `.github/pull_request_template.md`. Inspect the current branch, working
    tree, and the ticket supplied in the request.
-2. Follow the requested branch convention. If work starts on `master` or
-   `main`, pull first and create the appropriate feature or fix branch; do not
-   silently switch away from an unrelated branch.
+2. Follow the requested branch convention; this repository uses `master` as
+   its base branch. If work starts on `master` or `main`, pull first and
+   create the appropriate feature or fix branch; do not silently switch away
+   from an unrelated branch.
 3. Complete the required tests, snapshots, changelog, and documentation. Edit
    only the root `CHANGELOG.md` and run `just sync_changelog` to update its
    tracked copy.
