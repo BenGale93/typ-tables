@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+* `TypTable.data_color()` for applying sequential colour scales to numeric
+  body cells. Supports built-in palettes or custom colour stop lists,
+  explicit or inferred domains, reversed scales, constant domains, missing
+  value fills, infinity clamping, and boolean columns (False maps to the low
+  end, True to the high end). Only body data cells are coloured; stub columns,
+  row-group rows, summary rows, headers, and footers are never targeted.
 * Multi-column row stubs: `rowname_col` accepts a single column name or a list
   of column names that stay together at the left in the order supplied.
   `tab_stubhead()` spans all stub columns, summary row labels span all stub
