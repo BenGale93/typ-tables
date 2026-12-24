@@ -35,9 +35,9 @@ _LUM_B = 0.0722
 # At this luminance, black and white text have equal contrast ratio.
 _CONTRAST_THRESHOLD = 0.179
 
-_HEX_SHORT_PATTERN = re.compile(r"^#([0-9a-fA-F]{3})$")
-_HEX_LONG_PATTERN = re.compile(r"^#([0-9a-fA-F]{6})([0-9a-fA-F]{2})?$")
-_RGB_PATTERN = re.compile(r"^rgb\(\s*(-?\d+)\s*,\s*(-?\d+)\s*,\s*(-?\d+)\s*(?:,\s*(-?\d+)\s*)?\)$")
+_HEX_SHORT_PATTERN = re.compile(r"^#([0-9a-fA-F]{3})\Z")
+_HEX_LONG_PATTERN = re.compile(r"^#([0-9a-fA-F]{6})([0-9a-fA-F]{2})?\Z")
+_RGB_PATTERN = re.compile(r"^rgb\(\s*(-?\d+)\s*,\s*(-?\d+)\s*,\s*(-?\d+)\s*(?:,\s*(-?\d+)\s*)?\)\Z")
 
 
 def _validate_channel(value: int, name: str) -> int:
@@ -155,7 +155,9 @@ def interpolate(c1: Color, c2: Color, t: float) -> Color:
     """Linearly interpolate between two colours in sRGB space.
 
     The interpolation includes alpha. The parameter `t` is clamped to [0, 1].
-    Channel values are rounded to the nearest integer.
+    Channel values are rounded to the nearest integer using Python's `round()`,
+    which uses round-half-to-even (banker's rounding): exact .5 values round
+    to the nearest even integer.
 
     Args:
         c1: The starting colour (at t=0).
@@ -175,7 +177,14 @@ def interpolate(c1: Color, c2: Color, t: float) -> Color:
 
 def _parse_palette_stops(stops: list[str]) -> list[Color]:
     """Parse a list of colour strings into `Color` objects."""
-    return [Color.from_string(s) for s in stops]
+    colors = []
+    for i, s in enumerate(stops):
+        try:
+            colors.append(Color.from_string(s))
+        except ValueError as e:
+            msg = f"Invalid colour at palette stop {i}: {s!r}"
+            raise ValueError(msg) from e
+    return colors
 
 
 # Built-in palettes. Each palette is a list of colour strings that are parsed
@@ -329,7 +338,7 @@ def resolve_palette(palette: str | list[str]) -> list[Color]:
             available = ", ".join(sorted(BUILTIN_PALETTES))
             msg = f"Unknown palette: {palette!r}. Available palettes: {available}"
             raise ValueError(msg)
-        return BUILTIN_PALETTES[palette]
+        return list(BUILTIN_PALETTES[palette])
 
     if not isinstance(palette, list):
         msg = (
@@ -358,6 +367,9 @@ def relative_luminance(color: Color) -> float:
 
     Uses the WCAG 2.0 formula for sRGB colors. Returns a value in [0, 1]
     where 0 is black and 1 is white.
+
+    Note: The alpha channel is ignored. For translucent colours, composite
+    over a background first (see `readable_text_color()` for an example).
 
     Args:
         color: The colour to compute luminance for.

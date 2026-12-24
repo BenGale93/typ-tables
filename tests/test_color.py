@@ -1,6 +1,7 @@
 """Tests for internal colour helpers in `typ_tables._color`."""
 
 import pytest
+import typst
 
 from typ_tables._color import (
     BUILTIN_PALETTES,
@@ -127,6 +128,14 @@ class TestFromString:
     def test_reject_arbitrary_typst_paint(self):
         with pytest.raises(ValueError, match="Unsupported colour"):
             Color.from_string("luma(50%)")
+
+    def test_reject_trailing_newline_hex(self):
+        with pytest.raises(ValueError, match="Unsupported colour"):
+            Color.from_string("#fff\n")
+
+    def test_reject_trailing_newline_rgb(self):
+        with pytest.raises(ValueError, match="Unsupported colour"):
+            Color.from_string("rgb(1,2,3)\n")
 
     def test_reject_other_color_functions(self):
         with pytest.raises(ValueError, match="Unsupported colour"):
@@ -269,7 +278,7 @@ class TestResolvePalette:
             resolve_palette("nonexistent")
 
     def test_resolve_list_with_invalid_color_raises(self):
-        with pytest.raises(ValueError, match="Unsupported colour"):
+        with pytest.raises(ValueError, match="Invalid colour at palette stop 1"):
             resolve_palette(["#000000", "red"])
 
     def test_resolve_invalid_type_raises(self):
@@ -299,6 +308,17 @@ class TestBuiltinPalettes:
                 paint = color.to_typst()
                 assert paint.startswith('rgb("#')
                 assert paint.endswith('")')
+
+    def test_all_palette_stops_compile_in_typst(self):
+        """Every built-in palette stop's Typst paint must compile without errors."""
+        for palette in BUILTIN_PALETTES.values():
+            for color in palette:
+                paint = color.to_typst()
+                # Compile a minimal document using the paint as a fill
+                doc = f"#rect(fill: {paint})[x]"
+                pdf_bytes, warnings = typst.compile_with_warnings(doc.encode())
+                assert len(warnings) == 0, f"Typst warnings for {paint}: {warnings}"
+                assert len(pdf_bytes) > 0
 
     def test_default_palette_exists(self):
         assert DEFAULT_PALETTE in BUILTIN_PALETTES
@@ -405,13 +425,25 @@ class TestReadableTextColor:
         assert text.g == 0
         assert text.b == 0
 
-    def test_tie_breaking_deterministic(self):
-        # A color with luminance exactly at the threshold should consistently
-        # choose the same text color
-        bg = Color(r=128, g=128, b=128, a=255)
-        text1 = readable_text_color(bg)
-        text2 = readable_text_color(bg)
-        assert text1 == text2
+    def test_tie_breaking_at_threshold(self):
+        # The contrast threshold is luminance 0.179. Gray(117) has luminance
+        # just below the threshold (white text), gray(118) just above (black
+        # text). This verifies deterministic behavior at the boundary.
+        below = Color(r=117, g=117, b=117, a=255)
+        above = Color(r=118, g=118, b=118, a=255)
+
+        text_below = readable_text_color(below)
+        text_above = readable_text_color(above)
+
+        # Below threshold → white text
+        assert text_below.r == 255
+        assert text_below.g == 255
+        assert text_below.b == 255
+
+        # Above threshold → black text
+        assert text_above.r == 0
+        assert text_above.g == 0
+        assert text_above.b == 0
 
     def test_returns_black_or_white_only(self):
         test_colors = [
