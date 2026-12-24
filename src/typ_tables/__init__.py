@@ -8,7 +8,7 @@ import narwhals as nw
 from narwhals.exceptions import ColumnNotFoundError
 from narwhals.typing import IntoDataFrame
 
-from typ_tables import _locale, locators, ttypes
+from typ_tables import _color, _data_color, _locale, _locators, locators, ttypes
 from typ_tables._constants import ROW_INDEX, SUMMARY_STUB
 from typ_tables._escape import Typst
 from typ_tables._formats import (
@@ -398,6 +398,80 @@ class TypTable:
         styled_loc = locator._apply_style(self._df, text, cell)
 
         self._typ_data.styles.append(styled_loc)
+        return self
+
+    def data_color(  # noqa: PLR0913
+        self,
+        columns: ColumnSelector | None = None,
+        rows: RowSelector | None = None,
+        *,
+        palette: str | list[str] | None = None,
+        domain: tuple[float, float] | None = None,
+        reverse: bool = False,
+        missing_fill: str | None = None,
+    ) -> t.Self:
+        """Apply sequential colour scales to numeric body cells.
+
+        Maps numeric values to colours from a palette, producing a heatmap-style
+        visual encoding. Only body data cells are coloured; stub columns,
+        row-group rows, summary rows, headers, and footers are never targeted.
+
+        Args:
+            columns: Optional column selector. `None` selects all non-stub body
+                columns. Columns must be numeric (integers, floats, `Decimal`,
+                or booleans). Non-numeric columns raise an error.
+            rows: Optional row selector limiting which rows are coloured and
+                used for domain inference. `None` selects all rows. An empty
+                selection is a no-op.
+            palette: Either a built-in palette name (string) or a list of at
+                least two colour strings. Defaults to `"blues"`.
+            domain: Optional `(low, high)` pair of finite numeric values defining
+                a shared scale across all selected columns. When omitted, the
+                domain is inferred per column from the selected rows using
+                finite values only. `low == high` is a constant domain using the
+                palette midpoint. `low > high`, non-finite values, and booleans
+                are rejected.
+            reverse: Flip the palette stops before mapping, reversing the scale.
+            missing_fill: Optional colour for missing values. Accepts the same
+                colour syntax as palette stops. Missing values are unstyled
+                by default.
+
+        Returns:
+            The current table instance for chaining.
+
+        Raises:
+            ValueError: If the palette, colours, domain, or `missing_fill` is
+                invalid, or if a selected column is non-numeric.
+            TypeError: If a domain bound has an invalid type.
+        """
+        # Validate palette and colours before mutating state.
+        resolved_palette = _color.resolve_palette(palette or _color.DEFAULT_PALETTE)
+        if reverse:
+            resolved_palette = list(reversed(resolved_palette))
+
+        # Validate missing_fill colour.
+        validated_missing_fill = _data_color.parse_missing_fill(missing_fill)
+
+        # Validate explicit domain.
+        validated_domain = _data_color.validate_domain(domain) if domain is not None else None
+
+        config = _data_color.ColorScaleConfig(
+            palette=resolved_palette,
+            domain=validated_domain,
+            missing_fill=validated_missing_fill,
+        )
+
+        # Compute fills for all selected cells.
+        fills = _data_color.compute_fills(
+            df=self._df,
+            boxhead_columns=self._typ_data.boxhead,
+            columns=columns,
+            rows=rows,
+            config=config,
+        )
+
+        styled = _locators.StyledLocDataColor(fills=fills)
+        self._typ_data.styles.append(styled)
         return self
 
     def tab_spanner(  # noqa: PLR0913, PLR0917
