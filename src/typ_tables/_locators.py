@@ -173,6 +173,18 @@ class StyledLocBody(_RowStyledLoc):
 
 
 @dataclass
+class StyledLocDataColor(StyledLoc):
+    """Styled marker for `data_color()` fills keyed by cell position.
+
+    Stores pre-computed Typst fill paint strings for each body cell that
+    `data_color()` selected. Merged into the cell style index in call order,
+    so later fills override earlier ones where both are set.
+    """
+
+    fills: dict[CellPos, str] = field(default_factory=dict)
+
+
+@dataclass
 class LocBody(_RowStyleLocator[StyledLocBody]):
     """Select table body cells.
 

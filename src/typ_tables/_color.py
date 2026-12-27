@@ -423,3 +423,37 @@ def readable_text_color(background: Color) -> Color:
     if lum > _CONTRAST_THRESHOLD:
         return _BLACK
     return _WHITE
+
+
+def color_for_value(value: float, domain: tuple[float, float], palette: list[Color]) -> Color:
+    """Map a numeric value to a colour via sequential palette interpolation.
+
+    The value is normalised to [0, 1] against `domain`, then mapped across
+    the palette stops. A constant domain (`low == high`) uses the palette
+    midpoint for every value.
+
+    Args:
+        value: The numeric value to map. Expected to be finite and within
+            `domain` (callers handle clamping and missing values).
+        domain: A `(low, high)` pair of finite floats with `low <= high`.
+        palette: A list of at least two `Color` stops.
+
+    Returns:
+        The interpolated `Color` for the value.
+    """
+    low, high = domain
+    if low == high:
+        # Constant domain: use the palette midpoint.
+        mid = (len(palette) - 1) / 2
+        lower = int(mid)
+        upper = min(lower + 1, len(palette) - 1)
+        frac = mid - lower
+        return interpolate(palette[lower], palette[upper], frac)
+
+    t = (value - low) / (high - low)
+    t = clamp(t, 0.0, 1.0)
+    position = t * (len(palette) - 1)
+    lower = int(position)
+    upper = min(lower + 1, len(palette) - 1)
+    frac = position - lower
+    return interpolate(palette[lower], palette[upper], frac)
