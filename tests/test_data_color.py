@@ -47,6 +47,17 @@ class TestDataColorBasic:
         warnings = table_check(result)
         assert len(warnings) == 0
 
+    def test_alpha_palette_stops(self, table_check):
+        df = pl.DataFrame({"value": [1, 2]})
+        result = (
+            TypTable(df).data_color(columns="value", palette=["#00000080", "#ffffff80"]).to_typst()
+        )
+
+        assert 'fill: rgb("#00000080")' in result
+        assert 'fill: rgb("#ffffff80")' in result
+        warnings = table_check(result)
+        assert len(warnings) == 0
+
     def test_named_palette(self, table_check):
         df = pl.DataFrame({"value": [1, 2, 3]})
         table = TypTable(df).data_color(columns="value", palette="reds")
@@ -255,6 +266,16 @@ class TestDataColorValidation:
         with pytest.raises(ValueError, match="at least two"):
             TypTable(df).data_color(columns="value", palette=["#000000"])
 
+    def test_invalid_empty_palette_list(self):
+        df = pl.DataFrame({"value": [1, 2, 3]})
+        with pytest.raises(ValueError, match="at least two"):
+            TypTable(df).data_color(columns="value", palette=[])
+
+    def test_invalid_empty_palette_name(self):
+        df = pl.DataFrame({"value": [1, 2, 3]})
+        with pytest.raises(ValueError, match="Unknown palette"):
+            TypTable(df).data_color(columns="value", palette="")
+
     def test_invalid_palette_color(self):
         df = pl.DataFrame({"value": [1, 2, 3]})
         with pytest.raises(ValueError, match="Invalid colour"):
@@ -284,6 +305,18 @@ class TestDataColorValidation:
         df = pl.DataFrame({"value": [1, 2, 3]})
         with pytest.raises(TypeError, match="must be a number"):
             TypTable(df).data_color(columns="value", domain=("0", 10))  # pyrefly: ignore[bad-argument-type]
+
+    def test_decimal_domain(self, table_check):
+        df = pl.DataFrame({"value": [Decimal("1.5"), Decimal("2.5")]})
+        result = (
+            TypTable(df)
+            .data_color(columns="value", domain=(Decimal("1.5"), Decimal("2.5")))
+            .to_typst()
+        )
+
+        assert 'fill: rgb("#f7fbff")' in result
+        warnings = table_check(result)
+        assert len(warnings) == 0
 
     def test_decimal_column(self, table_check):
         df = pl.DataFrame({"value": [Decimal("1.5"), Decimal("2.5"), Decimal("3.5")]})
@@ -322,9 +355,7 @@ class TestDataColorValidation:
         table = TypTable(df)
         with pytest.raises(ValueError, match="Unknown palette"):
             table.data_color(columns="value", palette="nonexistent")
-        # Table should still render without error
-        result = table.to_typst()
-        assert result is not None
+        assert table.to_typst() == TypTable(df).to_typst()
 
 
 class TestDataColorInteraction:
@@ -372,6 +403,41 @@ class TestDataColorInteraction:
         warnings = table_check(result)
         assert len(warnings) == 0
 
+    def test_styling_based_on_source_before_sub_missing(self, table_check):
+        df = pl.DataFrame({"value": [1, None, 3]})
+        result = (
+            TypTable(df)
+            .sub_missing(missing_text="missing")
+            .data_color(columns="value", missing_fill="#cccccc")
+            .to_typst()
+        )
+
+        assert "[missing]" in result
+        assert 'fill: rgb("#cccccc")' in result
+        assert 'fill: rgb("#f7fbff")' in result
+        assert 'fill: rgb("#08306b")' in result
+        warnings = table_check(result)
+        assert len(warnings) == 0
+
+    def test_later_data_color_overrides_earlier_fill(self, table_check):
+        df = pl.DataFrame({"value": [1, None, 3]})
+        result = (
+            TypTable(df)
+            .data_color(
+                columns="value",
+                palette=["#000000", "#000000"],
+                missing_fill="#000000",
+            )
+            .data_color(columns="value", palette=["#ffffff", "#ffffff"])
+            .to_typst()
+        )
+
+        assert 'fill: rgb("#ffffff")' in result
+        # The missing cell got no second fill, so the earlier fill remains.
+        assert 'fill: rgb("#000000")' in result
+        warnings = table_check(result)
+        assert len(warnings) == 0
+
 
 class TestDataColorStubAndGroups:
     def test_stub_columns_not_colored(self, table_check):
@@ -404,6 +470,23 @@ class TestDataColorStubAndGroups:
         result = table.to_typst()
 
         assert result == external("uuid:data-color-stub-3.typ")
+        warnings = table_check(result)
+        assert len(warnings) == 0
+
+    def test_header_and_footer_not_colored(self, table_check):
+        df = pl.DataFrame({"value": [1, 2, 3]})
+        result = (
+            TypTable(df)
+            .tab_header("Colour test")
+            .tab_footer("Colour note")
+            .data_color(columns="value")
+            .to_typst()
+        )
+
+        header_line = next(line for line in result.splitlines() if "Colour test" in line)
+        footer_line = next(line for line in result.splitlines() if "Colour note" in line)
+        assert "fill:" not in header_line
+        assert "fill:" not in footer_line
         warnings = table_check(result)
         assert len(warnings) == 0
 

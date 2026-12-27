@@ -1,8 +1,10 @@
 """Internal logic for `TypTable.data_color()` numeric sequential colour scales."""
 
 import math
+import numbers
 import typing as t
 from dataclasses import dataclass
+from decimal import Decimal
 
 import narwhals as nw
 from narwhals.typing import IntoDataFrame
@@ -55,10 +57,10 @@ def validate_domain(domain: t.Any) -> Domain:
         if isinstance(v, bool):
             msg = f"domain {name} must not be a boolean: {v!r}"
             raise TypeError(msg)
-        if not isinstance(v, (int, float)):
+        if not isinstance(v, (numbers.Real, Decimal)):
             msg = f"domain {name} must be a number, got {type(v).__name__}"
             raise TypeError(msg)
-        if not math.isfinite(v):
+        if not math.isfinite(float(v)):
             msg = f"domain {name} must be finite, got {v!r}"
             raise ValueError(msg)
     if low > high:

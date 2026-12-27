@@ -3,6 +3,7 @@
 import enum
 import typing as t
 from dataclasses import replace
+from decimal import Decimal
 
 import narwhals as nw
 from narwhals.exceptions import ColumnNotFoundError
@@ -406,7 +407,7 @@ class TypTable:
         rows: RowSelector | None = None,
         *,
         palette: str | list[str] | None = None,
-        domain: tuple[float, float] | None = None,
+        domain: tuple[float | Decimal, float | Decimal] | None = None,
         reverse: bool = False,
         missing_fill: str | None = None,
     ) -> t.Self:
@@ -445,7 +446,9 @@ class TypTable:
             TypeError: If a domain bound has an invalid type.
         """
         # Validate palette and colours before mutating state.
-        resolved_palette = _color.resolve_palette(palette or _color.DEFAULT_PALETTE)
+        resolved_palette = _color.resolve_palette(
+            palette if palette is not None else _color.DEFAULT_PALETTE
+        )
         if reverse:
             resolved_palette = list(reversed(resolved_palette))
 
