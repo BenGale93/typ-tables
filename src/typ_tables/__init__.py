@@ -407,42 +407,48 @@ class TypTable:
         rows: RowSelector | None = None,
         *,
         palette: str | list[str] | None = None,
-        domain: tuple[float | Decimal, float | Decimal] | None = None,
+        domain: tuple[float | Decimal, float | Decimal] | list[object] | None = None,
         reverse: bool = False,
         missing_fill: str | None = None,
     ) -> t.Self:
-        """Apply sequential colour scales to numeric body cells.
+        """Apply colour scales to body cells.
 
-        Maps numeric values to colours from a palette, producing a heatmap-style
-        visual encoding. Only body data cells are coloured; stub columns,
-        row-group rows, summary rows, headers, and footers are never targeted.
+        Maps values to colours from a palette. Numeric columns (integers,
+        floats, `Decimal`, booleans) use a continuous gradient. String,
+        categorical, date, time, and datetime columns are treated as
+        categories, each taking its own colour from the palette.
+
+        Only body data cells are coloured; stub columns, row-group rows,
+        summary rows, headers, and footers are never targeted.
 
         Args:
             columns: Optional column selector. `None` selects all non-stub body
-                columns. Columns must be numeric (integers, floats, `Decimal`,
-                or booleans). Non-numeric columns raise an error.
+                columns. Numeric columns use a continuous gradient; string,
+                categorical, date, time, and datetime columns use categorical
+                mapping. Unsupported column types raise an error.
             rows: Optional row selector limiting which rows are coloured and
                 used for domain inference. `None` selects all rows. An empty
                 selection is a no-op.
             palette: Either a built-in palette name (string) or a list of at
                 least two colour strings. Defaults to `"blues"`.
-            domain: Optional `(low, high)` pair of finite numeric values defining
-                a shared scale across all selected columns. When omitted, the
-                domain is inferred per column from the selected rows using
-                finite values only. `low == high` is a constant domain using the
-                palette midpoint. `low > high`, non-finite values, and booleans
-                are rejected.
+            domain: Optional explicit domain. For numeric columns, a
+                `(low, high)` pair of finite numeric values defining a shared
+                scale. For categorical columns, a list of category values in
+                the desired order. When omitted, the domain is inferred per
+                column from the selected rows. For numeric columns, `low ==
+                high` is a constant domain using the palette midpoint.
+                `low > high`, non-finite values, and booleans are rejected.
             reverse: Flip the palette stops before mapping, reversing the scale.
-            missing_fill: Optional colour for missing values. Accepts the same
-                colour syntax as palette stops. Missing values are unstyled
-                by default.
+            missing_fill: Optional colour for missing values and out-of-domain
+                values. Accepts the same colour syntax as palette stops.
+                Missing values are unstyled by default.
 
         Returns:
             The current table instance for chaining.
 
         Raises:
             ValueError: If the palette, colours, domain, or `missing_fill` is
-                invalid, or if a selected column is non-numeric.
+                invalid, or if a selected column has an unsupported dtype.
             TypeError: If a domain bound has an invalid type.
         """
         # Validate palette and colours before mutating state.

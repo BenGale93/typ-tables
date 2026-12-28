@@ -1,5 +1,6 @@
-"""Tests for `TypTable.data_color()` numeric sequential colour scales."""
+"""Tests for `TypTable.data_color()` colour scales."""
 
+from datetime import date, datetime, time
 from decimal import Decimal
 
 import narwhals as nw
@@ -251,10 +252,10 @@ class TestDataColorRows:
 
 
 class TestDataColorValidation:
-    def test_non_numeric_column_rejected(self):
-        df = pl.DataFrame({"name": ["a", "b", "c"]})
-        with pytest.raises(ValueError, match="non-numeric"):
-            TypTable(df).data_color(columns="name")
+    def test_unsupported_column_rejected(self):
+        df = pl.DataFrame({"list_col": [[1, 2], [3, 4]]})
+        with pytest.raises(ValueError, match="unsupported"):
+            TypTable(df).data_color(columns="list_col")
 
     def test_invalid_palette_name(self):
         df = pl.DataFrame({"value": [1, 2, 3]})
@@ -509,5 +510,290 @@ class TestDataColorPandas:
         result = table.to_typst()
 
         assert result == external("uuid:data-color-pandas-2.typ")
+        warnings = table_check(result)
+        assert len(warnings) == 0
+
+
+class TestDataColorCategorical:
+    def test_string_column_first_appearance_order(self, table_check):
+        df = pl.DataFrame({"name": ["alice", "bob", "alice", "charlie"]})
+        table = TypTable(df).data_color(columns="name", palette=["#ff0000", "#00ff00", "#0000ff"])
+        result = table.to_typst()
+
+        assert result == external("uuid:data-color-cat-1.typ")
+        warnings = table_check(result)
+        assert len(warnings) == 0
+
+    def test_repeated_values_same_color(self, table_check):
+        df = pl.DataFrame({"name": ["alice", "bob", "alice"]})
+        result = TypTable(df).data_color(columns="name", palette=["#ff0000", "#00ff00"]).to_typst()
+
+        # alice appears twice, both should have the same fill
+        lines = [line for line in result.splitlines() if "alice" in line]
+        assert len(lines) == 2
+        # Both alice lines should have the same fill color
+        assert lines[0] == lines[1]
+        warnings = table_check(result)
+        assert len(warnings) == 0
+
+    def test_fewer_categories_than_palette_stops(self, table_check):
+        df = pl.DataFrame({"name": ["a", "b"]})
+        # 2 categories, 4 palette stops → truncate to first 2
+        table = TypTable(df).data_color(
+            columns="name", palette=["#ff0000", "#00ff00", "#0000ff", "#ffff00"]
+        )
+        result = table.to_typst()
+
+        assert 'fill: rgb("#ff0000")' in result
+        assert 'fill: rgb("#00ff00")' in result
+        assert 'fill: rgb("#0000ff")' not in result
+        warnings = table_check(result)
+        assert len(warnings) == 0
+
+    def test_more_categories_than_palette_stops(self, table_check):
+        df = pl.DataFrame({"name": ["a", "b", "c", "d", "e"]})
+        # 5 categories, 3 palette stops → interpolate through whole palette
+        table = TypTable(df).data_color(columns="name", palette=["#ff0000", "#00ff00", "#0000ff"])
+        result = table.to_typst()
+
+        assert result == external("uuid:data-color-cat-2.typ")
+        warnings = table_check(result)
+        assert len(warnings) == 0
+
+    def test_multiple_columns_mixed_categories(self, table_check):
+        df = pl.DataFrame({"fruit": ["apple", "banana", "apple"], "color": ["red", "blue", "red"]})
+        table = TypTable(df).data_color(columns=["fruit", "color"], palette=["#ff0000", "#00ff00"])
+        result = table.to_typst()
+
+        assert result == external("uuid:data-color-cat-3.typ")
+        warnings = table_check(result)
+        assert len(warnings) == 0
+
+    def test_ordered_categorical_enum_with_unused_levels(self, table_check):
+        df = pl.DataFrame({"cat": ["a", "b"]}, schema={"cat": pl.Enum(["a", "b", "c", "d"])})
+        # Enum has declared levels [a, b, c, d], all should get colors even though c, d unused
+        table = TypTable(df).data_color(
+            columns="cat", palette=["#ff0000", "#00ff00", "#0000ff", "#ffff00"]
+        )
+        result = table.to_typst()
+
+        # a → #ff0000, b → #00ff00 (first two of 4 palette stops, truncated to 4 categories)
+        assert 'fill: rgb("#ff0000")' in result
+        assert 'fill: rgb("#00ff00")' in result
+        warnings = table_check(result)
+        assert len(warnings) == 0
+
+    def test_unordered_categorical(self, table_check):
+        pd = pytest.importorskip("pandas")
+        df = pd.DataFrame({"cat": pd.Categorical(["b", "a", "b"], categories=["a", "b", "c"])})
+        table = TypTable(df).data_color(columns="cat", palette=["#ff0000", "#00ff00"])
+        result = table.to_typst()
+
+        # Unordered categorical: first-appearance order → b first, then a
+        assert result == external("uuid:data-color-cat-4.typ")
+        warnings = table_check(result)
+        assert len(warnings) == 0
+
+    def test_ordered_pandas_categorical(self, table_check):
+        pd = pytest.importorskip("pandas")
+        df = pd.DataFrame(
+            {"cat": pd.Categorical(["b", "a"], categories=["a", "b", "c"], ordered=True)}
+        )
+        table = TypTable(df).data_color(columns="cat", palette=["#ff0000", "#00ff00", "#0000ff"])
+        result = table.to_typst()
+
+        # Ordered categorical: declared order [a, b, c], so a→#ff0000, b→#00ff00
+        assert 'fill: rgb("#ff0000")' in result  # a
+        assert 'fill: rgb("#00ff00")' in result  # b
+        warnings = table_check(result)
+        assert len(warnings) == 0
+
+    def test_date_column_sorted_by_value(self, table_check):
+        df = pl.DataFrame({"d": [date(2024, 1, 3), date(2024, 1, 1), date(2024, 1, 2)]})
+        table = TypTable(df).data_color(columns="d", palette=["#ff0000", "#00ff00", "#0000ff"])
+        result = table.to_typst()
+
+        # Dates sorted by value: 2024-01-01 → #ff0000, 2024-01-02 → #00ff00, 2024-01-03 → #0000ff
+        assert result == external("uuid:data-color-cat-5.typ")
+        warnings = table_check(result)
+        assert len(warnings) == 0
+
+    def test_datetime_column_sorted_by_value(self, table_check):
+        df = pl.DataFrame(
+            {"dt": [datetime(2024, 1, 1, 12), datetime(2024, 1, 1, 10), datetime(2024, 1, 1, 11)]}
+        )
+        table = TypTable(df).data_color(columns="dt", palette=["#ff0000", "#00ff00", "#0000ff"])
+        result = table.to_typst()
+
+        assert result == external("uuid:data-color-cat-6.typ")
+        warnings = table_check(result)
+        assert len(warnings) == 0
+
+    def test_time_column_sorted_by_value(self, table_check):
+        df = pl.DataFrame({"t": [time(15, 0), time(9, 0), time(12, 0)]})
+        table = TypTable(df).data_color(columns="t", palette=["#ff0000", "#00ff00", "#0000ff"])
+        result = table.to_typst()
+
+        assert result == external("uuid:data-color-cat-7.typ")
+        warnings = table_check(result)
+        assert len(warnings) == 0
+
+    def test_categorical_domain_list(self, table_check):
+        df = pl.DataFrame({"name": ["alice", "bob", "charlie"]})
+        # Explicit domain overrides first-appearance ordering
+        table = TypTable(df).data_color(
+            columns="name",
+            palette=["#ff0000", "#00ff00", "#0000ff"],
+            domain=["charlie", "alice", "bob"],
+        )
+        result = table.to_typst()
+
+        # charlie → #ff0000, alice → #00ff00, bob → #0000ff
+        assert result == external("uuid:data-color-cat-8.typ")
+        warnings = table_check(result)
+        assert len(warnings) == 0
+
+    def test_categorical_domain_out_of_domain_values(self, table_check):
+        df = pl.DataFrame({"name": ["alice", "bob", "charlie"]})
+        # Domain only includes alice and bob; charlie is out-of-domain → treated as missing
+        table = TypTable(df).data_color(
+            columns="name",
+            palette=["#ff0000", "#00ff00"],
+            domain=["alice", "bob"],
+            missing_fill="#cccccc",
+        )
+        result = table.to_typst()
+
+        assert 'fill: rgb("#ff0000")' in result  # alice
+        assert 'fill: rgb("#00ff00")' in result  # bob
+        assert 'fill: rgb("#cccccc")' in result  # charlie (out-of-domain → missing_fill)
+        warnings = table_check(result)
+        assert len(warnings) == 0
+
+    def test_categorical_missing_values(self, table_check):
+        df = pl.DataFrame({"name": ["alice", None, "bob"]}, schema={"name": pl.String})
+        table = TypTable(df).data_color(
+            columns="name", palette=["#ff0000", "#00ff00"], missing_fill="#cccccc"
+        )
+        result = table.to_typst()
+
+        assert 'fill: rgb("#ff0000")' in result  # alice
+        assert 'fill: rgb("#00ff00")' in result  # bob
+        assert 'fill: rgb("#cccccc")' in result  # None → missing_fill
+        warnings = table_check(result)
+        assert len(warnings) == 0
+
+    def test_categorical_missing_unstyled(self, table_check):
+        df = pl.DataFrame({"name": ["alice", None, "bob"]}, schema={"name": pl.String})
+        table = TypTable(df).data_color(columns="name", palette=["#ff0000", "#00ff00"])
+        result = table.to_typst()
+
+        # None should have no fill
+        assert result == external("uuid:data-color-cat-9.typ")
+        warnings = table_check(result)
+        assert len(warnings) == 0
+
+    def test_reverse_categorical(self, table_check):
+        df = pl.DataFrame({"name": ["a", "b", "c"]})
+        table = TypTable(df).data_color(
+            columns="name", palette=["#ff0000", "#00ff00", "#0000ff"], reverse=True
+        )
+        result = table.to_typst()
+
+        # Reversed palette: #0000ff, #00ff00, #ff0000 → a→#0000ff, b→#00ff00, c→#ff0000
+        assert result == external("uuid:data-color-cat-10.typ")
+        warnings = table_check(result)
+        assert len(warnings) == 0
+
+    def test_mixed_numeric_and_categorical_columns(self, table_check):
+        df = pl.DataFrame({"num": [1, 2, 3], "name": ["a", "b", "c"]})
+        table = TypTable(df).data_color(columns=["num", "name"], palette=["#ff0000", "#00ff00"])
+        result = table.to_typst()
+
+        # num uses numeric scale, name uses categorical
+        assert result == external("uuid:data-color-cat-11.typ")
+        warnings = table_check(result)
+        assert len(warnings) == 0
+
+    def test_pandas_string_column(self, table_check):
+        pd = pytest.importorskip("pandas")
+        df = pd.DataFrame({"name": ["alice", "bob", "alice"]})
+        table = TypTable(df).data_color(columns="name", palette=["#ff0000", "#00ff00"])
+        result = table.to_typst()
+
+        assert result == external("uuid:data-color-cat-12.typ")
+        warnings = table_check(result)
+        assert len(warnings) == 0
+
+
+class TestDataColorCategoricalValidation:
+    def test_invalid_categorical_domain_type(self):
+        df = pl.DataFrame({"name": ["a", "b", "c"]})
+        with pytest.raises((ValueError, TypeError), match="domain"):
+            TypTable(df).data_color(columns="name", domain=123)  # pyrefly: ignore[bad-argument-type]
+
+    def test_invalid_categorical_domain_not_list(self):
+        df = pl.DataFrame({"name": ["a", "b", "c"]})
+        with pytest.raises((ValueError, TypeError), match="domain"):
+            TypTable(df).data_color(columns="name", domain=("a", "b"))  # pyrefly: ignore[bad-argument-type]
+
+    def test_mixed_type_column_rejected(self):
+        pd = pytest.importorskip("pandas")
+        df = pd.DataFrame({"mixed": pd.Series([1, "a", 2.5], dtype="object")})
+        with pytest.raises(ValueError, match=r"mixed|unsupported|invalid"):
+            TypTable(df).data_color(columns="mixed")
+
+    def test_unsupported_dtype_rejected(self):
+        df = pl.DataFrame({"list_col": [[1, 2], [3, 4]]})
+        with pytest.raises(ValueError, match=r"unsupported|invalid|non-numeric"):
+            TypTable(df).data_color(columns="list_col")
+
+    def test_categorical_domain_with_numeric_column(self):
+        df = pl.DataFrame({"value": [1, 2, 3]})
+        # A list domain on a numeric column should be rejected
+        with pytest.raises((ValueError, TypeError), match="domain"):
+            TypTable(df).data_color(columns="value", domain=["a", "b", "c"])
+
+    def test_numeric_domain_with_categorical_column(self):
+        df = pl.DataFrame({"name": ["a", "b", "c"]})
+        # A tuple domain on a categorical column should be rejected
+        with pytest.raises((ValueError, TypeError), match="domain"):
+            TypTable(df).data_color(columns="name", domain=(0, 10))
+
+    def test_empty_categorical_domain(self):
+        df = pl.DataFrame({"name": ["a", "b", "c"]})
+        with pytest.raises(ValueError, match="empty"):
+            TypTable(df).data_color(columns="name", domain=[])
+
+    def test_categorical_domain_with_missing_value(self):
+        df = pl.DataFrame({"name": ["a", "b", "c"]})
+        with pytest.raises(ValueError, match="missing"):
+            TypTable(df).data_color(columns="name", domain=["a", None, "c"])
+
+    def test_categorical_domain_with_duplicate_values(self):
+        df = pl.DataFrame({"name": ["a", "b", "c"]})
+        with pytest.raises(ValueError, match="duplicate"):
+            TypTable(df).data_color(columns="name", domain=["a", "b", "a"])
+
+    def test_categorical_domain_with_unhashable_value(self):
+        df = pl.DataFrame({"name": ["a", "b", "c"]})
+        with pytest.raises(TypeError, match="hashable"):
+            TypTable(df).data_color(columns="name", domain=["a", ["b"], "c"])
+
+    def test_all_missing_categorical_column(self, table_check):
+        df = pl.DataFrame({"name": [None, None, None]}, schema={"name": pl.String})
+        table = TypTable(df).data_color(columns="name", missing_fill="#cccccc")
+        result = table.to_typst()
+
+        assert 'fill: rgb("#cccccc")' in result
+        warnings = table_check(result)
+        assert len(warnings) == 0
+
+    def test_all_missing_unsupported_dtype_column(self, table_check):
+        df = pl.DataFrame({"list_col": [None, None, None]}, schema={"list_col": pl.List(pl.Int64)})
+        table = TypTable(df).data_color(columns="list_col", missing_fill="#cccccc")
+        result = table.to_typst()
+
+        assert 'fill: rgb("#cccccc")' in result
         warnings = table_check(result)
         assert len(warnings) == 0
