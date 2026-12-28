@@ -725,6 +725,42 @@ class TestDataColorCategorical:
         warnings = table_check(result)
         assert len(warnings) == 0
 
+    def test_row_selector_order_does_not_affect_inference(self, table_check):
+        df = pl.DataFrame({"name": ["a", "b", "c", "d"]})
+        # rows=[2, 0] should produce the same mapping as rows=[0, 2]
+        # because first-appearance order follows table row order
+        result_asc = (
+            TypTable(df)
+            .data_color(columns="name", rows=[0, 2], palette=["#ff0000", "#00ff00"])
+            .to_typst()
+        )
+        result_desc = (
+            TypTable(df)
+            .data_color(columns="name", rows=[2, 0], palette=["#ff0000", "#00ff00"])
+            .to_typst()
+        )
+
+        assert result_asc == result_desc
+        warnings = table_check(result_asc)
+        assert len(warnings) == 0
+
+    def test_polars_pandas_identical_output(self):
+        pd = pytest.importorskip("pandas")
+        data = {"name": ["alice", "bob", "alice", "charlie"]}
+
+        pl_result = (
+            TypTable(pl.DataFrame(data))
+            .data_color(columns="name", palette=["#ff0000", "#00ff00", "#0000ff"])
+            .to_typst()
+        )
+        pd_result = (
+            TypTable(pd.DataFrame(data))
+            .data_color(columns="name", palette=["#ff0000", "#00ff00", "#0000ff"])
+            .to_typst()
+        )
+
+        assert pl_result == pd_result
+
 
 class TestDataColorCategoricalValidation:
     def test_invalid_categorical_domain_type(self):

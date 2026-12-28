@@ -264,10 +264,11 @@ def infer_categorical_domain(
     if enum_cats is not None:
         return CategoricalDomain(categories=enum_cats)
 
-    # Collect non-missing values in first-appearance order
+    # Collect non-missing values in first-appearance order (table row order,
+    # regardless of selector ordering)
     seen: list[t.Any] = []
     seen_set: set[t.Any] = set()
-    for r in selected_rows:
+    for r in sorted(selected_rows):
         raw = normalize_scalar(values[r])
         if is_missing_value(raw):
             continue

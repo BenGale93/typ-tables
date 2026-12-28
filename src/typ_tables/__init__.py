@@ -438,6 +438,9 @@ class TypTable:
                 column from the selected rows. For numeric columns, `low ==
                 high` is a constant domain using the palette midpoint.
                 `low > high`, non-finite values, and booleans are rejected.
+                For categorical columns, values not in the list (including
+                values of a different type than the column) are treated as
+                missing.
             reverse: Flip the palette stops before mapping, reversing the scale.
             missing_fill: Optional colour for missing values and out-of-domain
                 values. Accepts the same colour syntax as palette stops.
