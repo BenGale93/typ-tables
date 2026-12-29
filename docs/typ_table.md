@@ -98,6 +98,10 @@ removes the stub and its header cleanly.
 
 ::: typ_tables.TypTable.tab_style
 
+## Data Colouring
+
+::: typ_tables.TypTable.data_color
+
 ## Formatting Cell Contents
 
 ::: typ_tables.TypTable.sub_missing

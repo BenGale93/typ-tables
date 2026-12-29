@@ -46,6 +46,7 @@ nav = [
   "typ_table.md",
   "locators.md",
   "style.md",
+  "data_color.md",
   "typst.md",
   "changelog.md",
 ]

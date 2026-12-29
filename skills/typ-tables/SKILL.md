@@ -278,6 +278,52 @@ table = (
 )
 ```
 
+## Data Colouring
+
+Use `data_color(columns=None, rows=None, *, palette=None, domain=None,
+reverse=False, missing_fill=None, autocolor_text=True)` to map body cell
+values to background fills. Stub columns, row groups, summaries, headers, and
+footers are never coloured.
+
+- Numeric columns, including integers, floats, `Decimal`, and booleans, use a
+  continuous gradient. Booleans map `False` to the low end and `True` to the
+  high end.
+- String, categorical, `Enum`, date, time, and datetime columns map each
+  category to a colour. Ordered categoricals and `Enum` columns use declared
+  order, dates and times sort by value, and strings use first-appearance order.
+- `domain=` provides a shared `(low, high)` numeric scale or a list of category
+  values in the desired order. Values outside the domain are treated as
+  missing.
+- `palette=` accepts a built-in name (`blues` default, `greens`, `greys`,
+  `reds`, `purples`, `red-blue`, `blue-red`, `category`, `set1`, `dark2`) or a
+  list of at least two colour stops. Both `palette=` and `missing_fill=` accept
+  `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb(r, g, b)`, and `rgb(r, g, b, a)` with
+  0-255 channels. Generated fills use Typst-valid `rgb("#...")` syntax.
+- Missing values and out-of-domain values are unstyled by default. Set
+  `missing_fill=` to colour them.
+- `autocolor_text=True` adds black or white text based on contrast with the
+  generated fill, compositing translucent fills over white. Set
+  `autocolor_text=False` to leave text fills unchanged.
+- Call order matters with `tab_style()`. Later calls win for each property they
+  set. A `data_color()` call after `tab_style()` overrides the fill and its
+  contrast text fill. A `tab_style()` call after `data_color()` can override
+  the fill while keeping the contrast text based on the original fill. When
+  `missing_fill=` is omitted, missing cells are not touched, so earlier fills
+  and text styles on those cells are retained across later `data_color()` calls.
+
+```python
+table = (
+    TypTable(df, rowname_col="product")
+    .data_color(
+        columns="revenue",
+        palette="blues",
+        domain=(0, 2000),
+        missing_fill="#cccccc",
+    )
+    .to_typst()
+)
+```
+
 ## Raw Typst
 
 Plain strings are escaped. Wrap trusted Typst markup in `Typst` when you want
