@@ -3,7 +3,7 @@
   stroke: none,
   align: (auto),
   table.header[#table.cell(stroke: (bottom: 1.2pt))[value]],
-  [#table.cell(fill: rgb("#6baed6"), stroke: (bottom: 0.6pt))[5]],
-  [#table.cell(fill: rgb("#6baed6"), stroke: (bottom: 0.6pt))[5]],
-  [#table.cell(fill: rgb("#6baed6"), stroke: (bottom: 0.6pt))[5]],
+  [#table.cell(fill: rgb("#6baed6"), stroke: (bottom: 0.6pt))[#text(fill: rgb("#000000"))[5]]],
+  [#table.cell(fill: rgb("#6baed6"), stroke: (bottom: 0.6pt))[#text(fill: rgb("#000000"))[5]]],
+  [#table.cell(fill: rgb("#6baed6"), stroke: (bottom: 0.6pt))[#text(fill: rgb("#000000"))[5]]],
 )

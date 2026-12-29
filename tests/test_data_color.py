@@ -78,6 +78,237 @@ class TestDataColorBasic:
         assert len(warnings) == 0
 
 
+class TestDataColorAutocolorText:
+    def test_light_and_dark_backgrounds_choose_contrast_text(self, table_check):
+        df = pl.DataFrame({"value": [1, 2]})
+        result = (
+            TypTable(df)
+            .data_color(columns="value", palette=["#ffffff", "#000000"], domain=(1, 2))
+            .to_typst()
+        )
+
+        lines = [line for line in result.splitlines() if "table.cell" in line]
+        # value 1 is white -> black text; value 2 is black -> white text
+        assert 'fill: rgb("#ffffff")' in lines[1]
+        assert 'text(fill: rgb("#000000"))[1]' in lines[1]
+        assert 'fill: rgb("#000000")' in lines[2]
+        assert 'text(fill: rgb("#ffffff"))[2]' in lines[2]
+        warnings = table_check(result)
+        assert len(warnings) == 0
+
+    def test_midpoint_palette_colour_gets_black_text(self, table_check):
+        df = pl.DataFrame({"value": [0, 1, 2]})
+        result = (
+            TypTable(df)
+            .data_color(columns="value", palette=["#000000", "#ffffff"], domain=(0, 2))
+            .to_typst()
+        )
+
+        lines = [line for line in result.splitlines() if "table.cell" in line]
+        # Midpoint interpolates to #808080, which is light enough for black text.
+        assert 'fill: rgb("#808080")' in lines[2]
+        assert 'text(fill: rgb("#000000"))[1]' in lines[2]
+        warnings = table_check(result)
+        assert len(warnings) == 0
+
+    def test_contrast_threshold_tie_is_deterministic(self, table_check):
+        df = pl.DataFrame({"value": [117, 118]})
+        result = (
+            TypTable(df)
+            .data_color(columns="value", palette=["#757575", "#767676"], domain=(117, 118))
+            .to_typst()
+        )
+
+        lines = [line for line in result.splitlines() if "table.cell" in line]
+        # Gray 117 is below the contrast threshold -> white text; 118 -> black.
+        assert 'fill: rgb("#757575")' in lines[1]
+        assert 'text(fill: rgb("#ffffff"))[117]' in lines[1]
+        assert 'fill: rgb("#767676")' in lines[2]
+        assert 'text(fill: rgb("#000000"))[118]' in lines[2]
+        warnings = table_check(result)
+        assert len(warnings) == 0
+
+    def test_translucent_background_composited_over_white(self, table_check):
+        df = pl.DataFrame({"value": [1, 2]})
+        result = (
+            TypTable(df).data_color(columns="value", palette=["#00000080", "#00000080"]).to_typst()
+        )
+
+        # 50% black over white is mid-grey, so black text rather than white.
+        assert 'fill: rgb("#00000080")' in result
+        assert 'text(fill: rgb("#000000"))[1]' in result
+        assert 'text(fill: rgb("#000000"))[2]' in result
+        warnings = table_check(result)
+        assert len(warnings) == 0
+
+    def test_missing_fill_gets_contrast_text(self, table_check):
+        df = pl.DataFrame({"value": [1, None, 3]})
+        result = TypTable(df).data_color(columns="value", missing_fill="#000000").to_typst()
+
+        lines = [line for line in result.splitlines() if "table.cell" in line]
+        assert 'fill: rgb("#000000")' in lines[2]
+        assert 'text(fill: rgb("#ffffff"))[]' in lines[2]
+        warnings = table_check(result)
+        assert len(warnings) == 0
+
+    def test_missing_without_fill_preserves_text_style(self, table_check):
+        df = pl.DataFrame({"value": [1, None, 3]})
+        result = (
+            TypTable(df)
+            .tab_style(
+                text=style.TextStyle(fill="red"),
+                locator=locators.LocBody(columns="value", rows=[1]),
+            )
+            .data_color(columns="value")
+            .to_typst()
+        )
+
+        lines = [line for line in result.splitlines() if "table.cell" in line]
+        assert "text(fill: red)[]" in lines[2]
+        assert "table.cell(fill:" not in lines[2]
+        warnings = table_check(result)
+        assert len(warnings) == 0
+
+    def test_autocolor_text_false_leaves_text_unchanged(self, table_check):
+        df = pl.DataFrame({"value": [1, 2]})
+        result = (
+            TypTable(df)
+            .data_color(
+                columns="value",
+                palette=["#ffffff", "#000000"],
+                autocolor_text=False,
+            )
+            .to_typst()
+        )
+
+        assert "#text(" not in result
+        assert 'fill: rgb("#ffffff")' in result
+        assert 'fill: rgb("#000000")' in result
+        warnings = table_check(result)
+        assert len(warnings) == 0
+
+    def test_tab_style_text_before_data_color(self, table_check):
+        df = pl.DataFrame({"value": [1, 2]})
+        result = (
+            TypTable(df)
+            .tab_style(
+                text=style.TextStyle(fill="red"),
+                locator=locators.LocBody(columns="value", rows=[0]),
+            )
+            .data_color(
+                columns="value",
+                palette=["#000000", "#000000"],
+                domain=(1, 2),
+            )
+            .to_typst()
+        )
+
+        lines = [line for line in result.splitlines() if "table.cell" in line]
+        # Generated contrast text wins when data_color() is called later.
+        assert 'text(fill: rgb("#ffffff"))[1]' in lines[1]
+        warnings = table_check(result)
+        assert len(warnings) == 0
+
+    def test_tab_style_text_after_data_color(self, table_check):
+        df = pl.DataFrame({"value": [1, 2]})
+        result = (
+            TypTable(df)
+            .data_color(
+                columns="value",
+                palette=["#000000", "#000000"],
+                domain=(1, 2),
+            )
+            .tab_style(
+                text=style.TextStyle(fill="red"),
+                locator=locators.LocBody(columns="value", rows=[0]),
+            )
+            .to_typst()
+        )
+
+        lines = [line for line in result.splitlines() if "table.cell" in line]
+        # Later tab_style() text fill wins over generated contrast text.
+        assert "text(fill: red)[1]" in lines[1]
+        warnings = table_check(result)
+        assert len(warnings) == 0
+
+    def test_tab_style_fill_after_data_color_keeps_contrast_text(self, table_check):
+        df = pl.DataFrame({"value": [1, 2]})
+        result = (
+            TypTable(df)
+            .data_color(
+                columns="value",
+                palette=["#ffffff", "#ffffff"],
+                domain=(1, 2),
+            )
+            .tab_style(
+                cell=style.CellStyle(fill="red"),
+                locator=locators.LocBody(columns="value", rows=[0]),
+            )
+            .to_typst()
+        )
+
+        lines = [line for line in result.splitlines() if "table.cell" in line]
+        # Background is overridden to red, but text contrast is still computed
+        # from the data_color() fill (white -> black text).
+        assert "fill: red" in lines[1]
+        assert 'text(fill: rgb("#000000"))[1]' in lines[1]
+        warnings = table_check(result)
+        assert len(warnings) == 0
+
+    def test_multiple_data_color_calls_and_later_missing_preservation(self, table_check):
+        df = pl.DataFrame({"value": [1, None, 3]})
+        result = (
+            TypTable(df)
+            .data_color(
+                columns="value",
+                palette=["#000000", "#000000"],
+                missing_fill="#000000",
+            )
+            .data_color(columns="value", palette=["#ffffff", "#ffffff"])
+            .to_typst()
+        )
+
+        lines = [line for line in result.splitlines() if "table.cell" in line]
+        # Non-missing cells get the later white fill with black text.
+        assert 'fill: rgb("#ffffff")' in lines[1]
+        assert 'text(fill: rgb("#000000"))[1]' in lines[1]
+        assert 'fill: rgb("#ffffff")' in lines[3]
+        assert 'text(fill: rgb("#000000"))[3]' in lines[3]
+        # Missing cell receives no rule from the later call; both earlier fill
+        # and its contrast text are preserved.
+        assert 'fill: rgb("#000000")' in lines[2]
+        assert 'text(fill: rgb("#ffffff"))[]' in lines[2]
+        warnings = table_check(result)
+        assert len(warnings) == 0
+
+    def test_autocolor_snapshot_polars(self, table_check):
+        df = pl.DataFrame({"value": [1, None, 3]})
+        table = TypTable(df).data_color(
+            columns="value",
+            palette=["#ffffff", "#000000"],
+            missing_fill="#cccccc",
+        )
+        result = table.to_typst()
+
+        assert result == external("uuid:data-color-autocolor-1.typ")
+        warnings = table_check(result)
+        assert len(warnings) == 0
+
+    def test_autocolor_snapshot_pandas(self, table_check):
+        pd = pytest.importorskip("pandas")
+        df = pd.DataFrame({"value": [1, None, 3]})
+        table = TypTable(df).data_color(
+            columns="value",
+            palette=["#ffffff", "#000000"],
+            missing_fill="#cccccc",
+        )
+        result = table.to_typst()
+
+        assert result == external("uuid:data-color-autocolor-2.typ")
+        warnings = table_check(result)
+        assert len(warnings) == 0
+
+
 class TestDataColorDomain:
     def test_explicit_domain(self, table_check):
         df = pl.DataFrame({"value": [1, 5, 10]})

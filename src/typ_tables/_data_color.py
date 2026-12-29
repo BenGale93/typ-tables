@@ -42,7 +42,16 @@ class ColorScaleConfig:
 
     palette: list[_color.Color]
     domain: Domain | None
-    missing_fill: str | None
+    missing_fill: _color.Color | None
+    autocolor_text: bool = True
+
+
+@dataclass(frozen=True)
+class CellFill:
+    """A cell fill and its optional contrast text fill."""
+
+    fill: str
+    text_fill: str | None = None
 
 
 def _validate_numeric_bound(value: object, name: str) -> float:
@@ -141,14 +150,14 @@ def validate_domain(domain: object) -> Domain:
     raise TypeError(msg)
 
 
-def parse_missing_fill(missing_fill: str | None) -> str | None:
-    """Validate and convert a missing_fill colour to a Typst paint string.
+def parse_missing_fill(missing_fill: str | None) -> _color.Color | None:
+    """Validate and parse a missing_fill colour.
 
     Args:
         missing_fill: A colour string or None.
 
     Returns:
-        A Typst paint string, or None if missing_fill was None.
+        A parsed `Color`, or None if missing_fill was None.
 
     Raises:
         ValueError: If the colour string is invalid.
@@ -156,11 +165,10 @@ def parse_missing_fill(missing_fill: str | None) -> str | None:
     if missing_fill is None:
         return None
     try:
-        color = _color.Color.from_string(missing_fill)
+        return _color.Color.from_string(missing_fill)
     except ValueError as e:
         msg = f"Invalid missing_fill colour: {missing_fill!r}"
         raise ValueError(msg) from e
-    return color.to_typst()
 
 
 def is_numeric_column(dtype: nw.dtypes.DType) -> bool:
@@ -299,21 +307,34 @@ def _value_to_float(raw: t.Any, *, is_bool: bool) -> float | None:
     return float(raw)  # type: ignore[arg-type]
 
 
+def _make_cell_fill(color: _color.Color, config: ColorScaleConfig) -> CellFill:
+    """Build a cell fill result, optionally adding a contrast text fill."""
+    text_fill = _color.readable_text_color(color).to_typst() if config.autocolor_text else None
+    return CellFill(fill=color.to_typst(), text_fill=text_fill)
+
+
+def _missing_cell_fill(config: ColorScaleConfig) -> CellFill | None:
+    """Return the missing-value cell fill, or None when no fill is configured."""
+    if config.missing_fill is None:
+        return None
+    return _make_cell_fill(config.missing_fill, config)
+
+
 def _compute_numeric_fill(
     raw: t.Any,
     col_domain: NumericDomain | None,
     config: ColorScaleConfig,
     *,
     is_bool: bool,
-) -> str | None:
-    """Compute the Typst fill paint string for a single numeric cell value."""
+) -> CellFill | None:
+    """Compute the Typst fill for a single numeric cell value."""
     num_val = _value_to_float(raw, is_bool=is_bool)
     if num_val is None or math.isnan(num_val):
-        return config.missing_fill
+        return _missing_cell_fill(config)
 
     if col_domain is None:
         # No domain (all values were non-finite or missing).
-        return config.missing_fill
+        return _missing_cell_fill(config)
 
     if math.isinf(num_val):
         num_val = col_domain.high if num_val > 0 else col_domain.low
@@ -321,20 +342,20 @@ def _compute_numeric_fill(
         col_domain.low <= num_val <= col_domain.high
     ):
         # Finite value outside explicit domain: treat as missing.
-        return config.missing_fill
+        return _missing_cell_fill(config)
 
     color = _color.color_for_value(num_val, (col_domain.low, col_domain.high), config.palette)
-    return color.to_typst()
+    return _make_cell_fill(color, config)
 
 
 def _compute_categorical_fill(
     raw: t.Any,
     col_domain: CategoricalDomain | None,
     config: ColorScaleConfig,
-) -> str | None:
-    """Compute the Typst fill paint string for a single categorical cell value."""
+) -> CellFill | None:
+    """Compute the Typst fill for a single categorical cell value."""
     if is_missing_value(raw) or col_domain is None:
-        return config.missing_fill
+        return _missing_cell_fill(config)
 
     categories = col_domain.categories
     n_categories = len(categories)
@@ -345,7 +366,7 @@ def _compute_categorical_fill(
         idx = categories.index(raw)
     except ValueError:
         # Value not in domain (out-of-domain): treat as missing
-        return config.missing_fill
+        return _missing_cell_fill(config)
 
     if n_categories <= n_stops:
         # Truncate palette to category count, assign first N stops directly
@@ -357,7 +378,7 @@ def _compute_categorical_fill(
         t = 0.0 if n_categories == 1 else idx / (n_categories - 1)
         color = _color.color_for_value(t, (0.0, 1.0), config.palette)
 
-    return color.to_typst()
+    return _make_cell_fill(color, config)
 
 
 def _resolve_selected_columns(
@@ -412,7 +433,7 @@ def _compute_numeric_column_fills(
     config: ColorScaleConfig,
     *,
     is_bool: bool,
-) -> dict[_locators.CellPos, str]:
+) -> dict[_locators.CellPos, CellFill]:
     """Compute fills for a numeric or boolean column."""
     col_values = df[col_name].to_list()
 
@@ -427,7 +448,7 @@ def _compute_numeric_column_fills(
     else:
         col_domain = infer_numeric_domain(col_values, selected_rows, is_bool=is_bool)
 
-    fills: dict[_locators.CellPos, str] = {}
+    fills: dict[_locators.CellPos, CellFill] = {}
     for r in selected_rows:
         raw = normalize_scalar(col_values[r])
         pos = _locators.CellPos(column=col_name, row=r)
@@ -442,7 +463,7 @@ def _compute_categorical_column_fills(
     col_name: str,
     selected_rows: list[int],
     config: ColorScaleConfig,
-) -> dict[_locators.CellPos, str]:
+) -> dict[_locators.CellPos, CellFill]:
     """Compute fills for a categorical column."""
     col_values = df[col_name].to_list()
     dtype = df.schema[col_name]
@@ -458,7 +479,7 @@ def _compute_categorical_column_fills(
     else:
         col_domain = infer_categorical_domain(col_values, selected_rows, dtype)
 
-    fills: dict[_locators.CellPos, str] = {}
+    fills: dict[_locators.CellPos, CellFill] = {}
     for r in selected_rows:
         raw = normalize_scalar(col_values[r])
         pos = _locators.CellPos(column=col_name, row=r)
@@ -474,8 +495,8 @@ def compute_fills(
     columns: t.Any,
     rows: t.Any,
     config: ColorScaleConfig,
-) -> dict[_locators.CellPos, str]:
-    """Compute fill paint strings for all selected cells.
+) -> dict[_locators.CellPos, CellFill]:
+    """Compute fills for all selected cells.
 
     Args:
         df: Source Narwhals DataFrame with row index.
@@ -485,7 +506,7 @@ def compute_fills(
         config: Colour scale configuration.
 
     Returns:
-        A mapping from `CellPos` to Typst fill paint strings.
+        A mapping from `CellPos` to `CellFill` values.
 
     Raises:
         ValueError: If a selected column has an unsupported dtype.
@@ -495,7 +516,7 @@ def compute_fills(
     if not selected_rows:
         return {}
 
-    fills: dict[_locators.CellPos, str] = {}
+    fills: dict[_locators.CellPos, CellFill] = {}
 
     for col_name in selected_columns:
         column_kind = _check_column_supported(df, col_name, selected_rows)
