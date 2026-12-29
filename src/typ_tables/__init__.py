@@ -410,6 +410,7 @@ class TypTable:
         domain: tuple[float | Decimal, float | Decimal] | list[object] | None = None,
         reverse: bool = False,
         missing_fill: str | None = None,
+        autocolor_text: bool = True,
     ) -> t.Self:
         """Apply colour scales to body cells.
 
@@ -445,6 +446,10 @@ class TypTable:
             missing_fill: Optional colour for missing values and out-of-domain
                 values. Accepts the same colour syntax as palette stops.
                 Missing values are unstyled by default.
+            autocolor_text: Whether to choose black or white text fill for
+                cells that receive a fill from this call, based on contrast
+                with the generated background. Defaults to `True`. Set to
+                `False` to leave text fills unchanged.
 
         Returns:
             The current table instance for chaining.
@@ -471,18 +476,25 @@ class TypTable:
             palette=resolved_palette,
             domain=validated_domain,
             missing_fill=validated_missing_fill,
+            autocolor_text=autocolor_text,
         )
 
         # Compute fills for all selected cells.
-        fills = _data_color.compute_fills(
+        computed_fills = _data_color.compute_fills(
             df=self._df,
             boxhead_columns=self._typ_data.boxhead,
             columns=columns,
             rows=rows,
             config=config,
         )
+        fills = {pos: cell_fill.fill for pos, cell_fill in computed_fills.items()}
+        text_fills = {
+            pos: cell_fill.text_fill
+            for pos, cell_fill in computed_fills.items()
+            if cell_fill.text_fill is not None
+        }
 
-        styled = _locators.StyledLocDataColor(fills=fills)
+        styled = _locators.StyledLocDataColor(fills=fills, text_fills=text_fills)
         self._typ_data.styles.append(styled)
         return self
 

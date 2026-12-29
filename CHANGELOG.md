@@ -17,8 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (a `(low, high)` tuple for numeric columns, a list of category values for
   categorical columns), reversed scales, constant domains, missing value
   fills, infinity clamping, and boolean columns (False maps to the low end,
-  True to the high end). Only body data cells are coloured; stub columns,
-  row-group rows, summary rows, headers, and footers are never targeted.
+  True to the high end). Text fill automatically switches between black and
+  white for contrast against the generated cell fill (`autocolor_text=True`
+  by default; set `autocolor_text=False` to leave text fills unchanged). Only
+  body data cells are coloured; stub columns, row-group rows, summary rows,
+  headers, and footers are never targeted.
 * Multi-column row stubs: `rowname_col` accepts a single column name or a list
   of column names that stay together at the left in the order supplied.
   `tab_stubhead()` spans all stub columns, summary row labels span all stub

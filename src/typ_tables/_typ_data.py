@@ -20,7 +20,13 @@ from typ_tables._rendering.table import Footer
 from typ_tables._scalars import is_missing_value, is_null_value, normalize_scalar
 from typ_tables._spanners import Spanners
 from typ_tables._stub import Stub, normalize_group_selector
-from typ_tables._style import CellStyleForCell, DefaultStyles, Sides, StyleHolder
+from typ_tables._style import (
+    CellStyleForCell,
+    DefaultStyles,
+    Sides,
+    StyleHolder,
+    TextStyleForCell,
+)
 from typ_tables._summary import SummaryRow, SummarySpec
 
 
@@ -686,7 +692,13 @@ class TypData:
                 for pos, fill in style_info.fills.items():
                     current_style = styles.get(pos, StyleHolder())
                     cell_style = CellStyleForCell(fill=fill)
-                    styles[pos] = current_style | StyleHolder(cell=cell_style)
+                    text_fill = style_info.text_fills.get(pos)
+                    text_style = (
+                        TextStyleForCell(fill=text_fill)
+                        if text_fill is not None
+                        else TextStyleForCell()
+                    )
+                    styles[pos] = current_style | StyleHolder(text=text_style, cell=cell_style)
 
         return styles
 

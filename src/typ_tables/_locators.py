@@ -182,6 +182,7 @@ class StyledLocDataColor(StyledLoc):
     """
 
     fills: dict[CellPos, str] = field(default_factory=dict)
+    text_fills: dict[CellPos, str] = field(default_factory=dict)
 
 
 @dataclass
