@@ -35,7 +35,7 @@ docs = [
   "pillow>=13.0.0",
   "zensical>=0.1.6",
 ]
-lint = ["ruff==0.17.7"]
+lint = ["ruff==0.17.8"]
 test = [
   "pytest>=9.2.0",
   "pytest-randomly>=5.1.0",
@@ -50,7 +50,7 @@ typing = ["pyrefly>=1.5.3"]
 typing-test = [{ include-group = "test" }, { include-group = "typing" }]
 
 [build-system]
-requires = ["pdm-backend==2.4.7"]
+requires = ["pdm-backend==2.5.0"]
 build-backend = "pdm.backend"
 
 [tool.pdm.version]
